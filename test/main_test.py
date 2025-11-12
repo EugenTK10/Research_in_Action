@@ -32,3 +32,7 @@ else:
     annotated.save(IMG_OUT)
 
 print(f"saved → {Path(IMG_OUT).resolve()}")
+
+#import supervision as sv
+#annot = sv.CircleAnnotator(radius=18, thickness=2)
+#frame = annot.annotate(scene=frame, detections=dets)

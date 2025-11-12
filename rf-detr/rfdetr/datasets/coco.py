@@ -78,11 +78,28 @@ class ConvertCoco(object):
         keep = (boxes[:, 3] > boxes[:, 1]) & (boxes[:, 2] > boxes[:, 0])
         boxes = boxes[keep]
         classes = classes[keep]
+        
+        # Circles
+        x1, y1, x2, y2 = boxes.unbind(-1)
+        bw = (x2 - x1).clamp(min=1e-6)
+        bh = (y2 - y1).clamp(min=1e-6)
+
+        # centers normalized by W,H
+        cx = (x1 + x2) * 0.5 / float(w)
+        cy = (y1 + y2) * 0.5 / float(h)
+
+        # radius normalized by max(W,H) for multi-scale robustness
+        r = 0.5 * torch.minimum(bw, bh) / float(max(w, h))
+        # tiny floor to avoid degenerate circles
+        r = torch.clamp(r, min=1e-6, max=1.0)
+
+        circles = torch.stack([cx, cy, r], dim=-1) 
 
         target = {}
         target["boxes"] = boxes
         target["labels"] = classes
         target["image_id"] = image_id
+        target["circles"] = circles
 
         # for conversion to coco api
         area = torch.tensor([obj["area"] for obj in anno])

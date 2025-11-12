@@ -27,6 +27,7 @@ import torch.nn.functional as F
 from torch import nn
 
 from rfdetr.util import box_ops
+from rfdetr.util import circle_ops
 from rfdetr.util.misc import (NestedTensor, nested_tensor_from_tensor_list,
                        accuracy, get_world_size,
                        is_dist_avail_and_initialized)
@@ -63,7 +64,7 @@ class LWDETR(nn.Module):
         self.transformer = transformer
         hidden_dim = transformer.d_model
         self.class_embed = nn.Linear(hidden_dim, num_classes)
-        self.bbox_embed = MLP(hidden_dim, hidden_dim, 4, 3)
+        self.bbox_embed = MLP(hidden_dim, hidden_dim, 3, 3)
 
         query_dim=4
         self.refpoint_embed = nn.Embedding(num_queries * group_detr, query_dim)
@@ -173,11 +174,18 @@ class LWDETR(nn.Module):
                     [outputs_coord_cxcy, outputs_coord_wh], dim=-1
                 )
             else:
-                outputs_coord = (self.bbox_embed(hs) + ref_unsigmoid).sigmoid()
+                # Regress (cx, cy, r) where cx, cy refine the refpoint centers
+                pred = self.bbox_embed(hs)  
+                # Refine centers against the first 2 dims of the 4-D ref point
+                cxcy = (pred[..., :2] + ref_unsigmoid[..., :2]).sigmoid()
+                # Radius is independent (no ref add); keep in (0,1) via sigmoid
+                r = pred[..., 2:3].sigmoid().clamp_min(1e-6)
+                outputs_coord_circles = torch.cat([cxcy, r], dim=-1)
+                outputs_coord_boxes = (self.bbox_embed(hs) + ref_unsigmoid).sigmoid()
 
             outputs_class = self.class_embed(hs)
 
-            out = {'pred_logits': outputs_class[-1], 'pred_boxes': outputs_coord[-1]}
+            out = {'pred_logits': outputs_class[-1], 'pred_boxes': outputs_coord_boxes[-1], 'pred_circles': outputs_coord_circles[-1]}
             if self.aux_loss:
                 out['aux_outputs'] = self._set_aux_loss(outputs_class, outputs_coord)
 
@@ -190,10 +198,19 @@ class LWDETR(nn.Module):
                 cls_enc.append(cls_enc_gidx)
             cls_enc = torch.cat(cls_enc, dim=1)
             if hs is not None:
-                out['enc_outputs'] = {'pred_logits': cls_enc, 'pred_boxes': ref_enc}
+                #out['enc_outputs'] = {'pred_logits': cls_enc, 'pred_boxes': ref_enc}
+                # Ref_enc: [..., 4] (cx, cy, w, h) in (0,1). Convert to (cx, cy, r).
+                cxcy = ref_enc[..., :2]
+                wh   = ref_enc[..., 2:]
+                r    = 0.5 * torch.min(wh[..., :1], wh[..., 1:2])
+                out['enc_outputs'] = {'pred_logits': cls_enc, 'pred_boxes': ref_enc, 'pred_circles': torch.cat([cxcy, r], dim=-1)}
             else:
-                out = {'pred_logits': cls_enc, 'pred_boxes': ref_enc}
-        
+                #out = {'pred_logits': cls_enc, 'pred_boxes': ref_enc}
+                cxcy = ref_enc[..., :2]
+                wh   = ref_enc[..., 2:]
+                r    = 0.5 * torch.min(wh[..., :1], wh[..., 1:2])
+                out = {'pred_logits': cls_enc, 'pred_boxes': ref_enc, 'pred_circles': torch.cat([cxcy, r], dim=-1)}
+
         return out
 
     def forward_export(self, tensors):
@@ -219,7 +236,11 @@ class LWDETR(nn.Module):
         else:
             assert self.two_stage, "if not using decoder, two_stage must be True"
             outputs_class = self.transformer.enc_out_class_embed[0](hs_enc)
-            outputs_coord = ref_enc
+            # outputs_coord = ref_enc
+            cxcy = ref_enc[..., :2]
+            wh   = ref_enc[..., 2:]
+            r    = 0.5 * torch.min(wh[..., :1], wh[..., 1:2])
+            outputs_coord = torch.cat([cxcy, r], dim=-1)
             
         return outputs_coord, outputs_class
 
@@ -413,6 +434,41 @@ class SetCriterion(nn.Module):
             box_ops.box_cxcywh_to_xyxy(target_boxes)))
         losses['loss_giou'] = loss_giou.sum() / num_boxes
         return losses
+    
+    def loss_circles(self, outputs, targets, indices, num_boxes):
+        """
+        Circle regression loss.
+        Expects:
+          outputs['pred_boxes']: (cx, cy, r) in normalized coords
+          targets[*]['circles']: (cx, cy, r) in same normalized coords
+        """
+        assert 'pred_boxes' in outputs
+        idx = self._get_src_permutation_idx(indices)
+        src_boxes = outputs['pred_boxes'][idx]
+        src_circles = outputs['pred_circles'][idx]
+
+        tgt_circles = torch.cat(
+            [t['circles'][J] for t, (_, J) in zip(targets, indices)],
+            dim=0
+        )  # (cx, cy, r)
+        
+        # L1 on center (cx, cy)
+        l1_center = F.l1_loss(src_circles[:, :2], tgt_circles[:, :2], reduction='none').sum(-1)
+
+        # L1 on radius (r)
+        l1_radius = F.l1_loss(src_circles[:, 2], tgt_circles[:, 2], reduction='none')
+
+        # compute per-pair IoU
+        ciou, _ = circle_ops.circle_iou(src_circles, tgt_circles)
+        loss_ciou = 1.0 - ciou
+        
+        losses = {}
+        # you will weight these via weight_dict in build_criterion
+        losses['loss_center_l1'] = l1_center.sum() / num_boxes
+        losses['loss_radius_l1'] = l1_radius.sum() / num_boxes
+        losses['loss_circle_iou'] = loss_ciou.sum() / num_boxes
+
+        return losses
 
     def _get_src_permutation_idx(self, indices):
         # permute predictions following indices
@@ -431,6 +487,7 @@ class SetCriterion(nn.Module):
             'labels': self.loss_labels,
             'cardinality': self.loss_cardinality,
             'boxes': self.loss_boxes,
+            'circles': self.loss_circles,  
         }
         assert loss in loss_map, f'do you really want to compute {loss} loss?'
         return loss_map[loss](outputs, targets, indices, num_boxes, **kwargs)
@@ -566,15 +623,25 @@ class PostProcess(nn.Module):
         scores = topk_values
         topk_boxes = topk_indexes // out_logits.shape[2]
         labels = topk_indexes % out_logits.shape[2]
-        boxes = box_ops.box_cxcywh_to_xyxy(out_bbox)
-        boxes = torch.gather(boxes, 1, topk_boxes.unsqueeze(-1).repeat(1,1,4))
+        #boxes = box_ops.box_cxcywh_to_xyxy(out_bbox)
+        #boxes = torch.gather(boxes, 1, topk_boxes.unsqueeze(-1).repeat(1,1,4))
+        circles = torch.gather(out_bbox, 1, topk_boxes.unsqueeze(-1).repeat(1,1,3))
 
         # and from relative [0, 1] to absolute [0, height] coordinates
         img_h, img_w = target_sizes.unbind(1)
         scale_fct = torch.stack([img_w, img_h, img_w, img_h], dim=1)
         boxes = boxes * scale_fct[:, None, :]
+        
+        # convert normalized (cx, cy, r) to absolute pixels
+        # r was normalized by max(W,H);
+        scale_xy = torch.stack([img_w, img_h], dim=1)[:, None, :]          # [B,1,2]
+        scale_r  = torch.max(img_w, img_h).unsqueeze(1).unsqueeze(1)       # [B,1,1]
+        circles_abs = circles.clone()
+        circles_abs[..., :2] = circles[..., :2] * scale_xy
+        circles_abs[...,  2:] = circles[...,  2:] * scale_r
 
-        results = [{'scores': s, 'labels': l, 'boxes': b} for s, l, b in zip(scores, labels, boxes)]
+        # results = [{'scores': s, 'labels': l, 'circles': c} for s, l, c in zip(scores, labels, circles_abs)]
+        results = [{'scores': s, 'labels': l, 'boxes': b, 'circles': c} for s, l, b, c in zip(scores, labels, boxes, circles)]
 
         return results
 
@@ -655,8 +722,14 @@ def build_model(args):
 def build_criterion_and_postprocessors(args):
     device = torch.device(args.device)
     matcher = build_matcher(args)
-    weight_dict = {'loss_ce': args.cls_loss_coef, 'loss_bbox': args.bbox_loss_coef}
-    weight_dict['loss_giou'] = args.giou_loss_coef
+    # Circle loss weights (define these in your args/config)
+    weight_dict = {
+        'loss_ce': args.cls_loss_coef,
+        'loss_center_l1': args.center_loss_coef,
+        'loss_radius_l1': args.radius_loss_coef,
+        'loss_circle_iou': args.ciou_loss_coef,
+    }
+
     # TODO this is a hack
     if args.aux_loss:
         aux_weight_dict = {}
@@ -666,7 +739,7 @@ def build_criterion_and_postprocessors(args):
             aux_weight_dict.update({k + f'_enc': v for k, v in weight_dict.items()})
         weight_dict.update(aux_weight_dict)
 
-    losses = ['labels', 'boxes', 'cardinality']
+    losses = ['labels', 'circles', 'cardinality']
 
     try:
         sum_group_losses = args.sum_group_losses

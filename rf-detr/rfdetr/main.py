@@ -33,6 +33,7 @@ from typing import DefaultDict, List, Callable
 
 import numpy as np
 import torch
+import torch.nn as nn
 from peft import LoraConfig, get_peft_model
 from torch.utils.data import DataLoader, DistributedSampler
 
@@ -73,6 +74,44 @@ def download_pretrain_weights(pretrain_weights: str, redownload=False):
                 pretrain_weights,
             )
 
+def _safe_load_pretrained_circle(model, checkpoint):
+    """Load pretrained weights but drop 4D box-head tensors (and any shape-mismatch)."""
+    state = checkpoint.get("model", checkpoint)
+
+    # 1) Drop known-incompatible regression heads (4 outputs in the ckpt)
+    drop_prefixes = [
+        "bbox_embed.",                         # decoder box head
+        "transformer.enc_out_bbox_embed.",     # encoder two-stage heads
+    ]
+    filtered = {k: v for k, v in state.items() if not any(k.startswith(p) for p in drop_prefixes)}
+
+    # 2) Extra safety: drop any shape-mismatched tensors
+    cur = model.state_dict()
+    really_filtered = {}
+    for k, v in filtered.items():
+        if (k in cur) and (cur[k].shape != v.shape):
+            continue
+        really_filtered[k] = v
+
+    missing, unexpected = model.load_state_dict(really_filtered, strict=False)
+    print(f"[Circle-safe load] loaded {len(really_filtered)} tensors "
+          f"(missing={len(missing)}, unexpected={len(unexpected)})")
+
+    # 3) Re-init the new 3-out circle heads explicitly
+    with torch.no_grad():
+        if hasattr(model, "bbox_embed"):
+            last = model.bbox_embed.layers[-1]
+            if getattr(last, "out_features", None) == 3:
+                nn.init.xavier_uniform_(last.weight)
+                nn.init.zeros_(last.bias)
+        # two-stage heads (if present and now 3-out)
+        if getattr(model, "two_stage", False) and hasattr(model.transformer, "enc_out_bbox_embed"):
+            for be in model.transformer.enc_out_bbox_embed:
+                last = be.layers[-1]
+                if getattr(last, "out_features", None) == 3:
+                    nn.init.xavier_uniform_(last.weight)
+                    nn.init.zeros_(last.bias)
+
 class Model:
     def __init__(self, **kwargs):
         args = populate_args(**kwargs)
@@ -83,53 +122,29 @@ class Model:
         if args.pretrain_weights is not None:
             print("Loading pretrain weights")
             try:
-                checkpoint = torch.load(args.pretrain_weights, map_location='cpu', weights_only=False)
+                checkpoint = torch.load(args.pretrain_weights, map_location="cpu", weights_only=False)
             except Exception as e:
                 print(f"Failed to load pretrain weights: {e}")
-                # re-download weights if they are corrupted
-                print("Failed to load pretrain weights, re-downloading")
+                print("Re-downloading hosted weights…")
                 download_pretrain_weights(args.pretrain_weights, redownload=True)
-                checkpoint = torch.load(args.pretrain_weights, map_location='cpu', weights_only=False)
+                checkpoint = torch.load(args.pretrain_weights, map_location="cpu", weights_only=False)
 
-            # Extract class_names from checkpoint if available
-            if 'args' in checkpoint and hasattr(checkpoint['args'], 'class_names'):
-                self.args.class_names = checkpoint['args'].class_names
-                self.class_names = checkpoint['args'].class_names
-                
-            checkpoint_num_classes = checkpoint['model']['class_embed.bias'].shape[0]
-            if checkpoint_num_classes != args.num_classes + 1:
-                logger.warning(
-                    f"num_classes mismatch: pretrain weights has {checkpoint_num_classes - 1} classes, but your model has {args.num_classes} classes\n"
-                    f"reinitializing detection head with {checkpoint_num_classes - 1} classes"
-                )
-                self.reinitialize_detection_head(checkpoint_num_classes)
-            # add support to exclude_keys
-            # e.g., when load object365 pretrain, do not load `class_embed.[weight, bias]`
-            if args.pretrain_exclude_keys is not None:
-                assert isinstance(args.pretrain_exclude_keys, list)
-                for exclude_key in args.pretrain_exclude_keys:
-                    checkpoint['model'].pop(exclude_key)
-            if args.pretrain_keys_modify_to_load is not None:
-                from util.obj365_to_coco_model import get_coco_pretrain_from_obj365
-                assert isinstance(args.pretrain_keys_modify_to_load, list)
-                for modify_key_to_load in args.pretrain_keys_modify_to_load:
-                    try:
-                        checkpoint['model'][modify_key_to_load] = get_coco_pretrain_from_obj365(
-                            model_without_ddp.state_dict()[modify_key_to_load],
-                            checkpoint['model'][modify_key_to_load]
-                        )
-                    except:
-                        print(f"Failed to load {modify_key_to_load}, deleting from checkpoint")
-                        checkpoint['model'].pop(modify_key_to_load)
+            # (optional) class names
+            if "args" in checkpoint and hasattr(checkpoint["args"], "class_names"):
+                self.args.class_names = checkpoint["args"].class_names
 
-            # we may want to resume training with a smaller number of groups for group detr
-            num_desired_queries = args.num_queries * args.group_detr
-            query_param_names = ["refpoint_embed.weight", "query_feat.weight"]
-            for name, state in checkpoint['model'].items():
-                if any(name.endswith(x) for x in query_param_names):
-                    checkpoint['model'][name] = state[:num_desired_queries]
+            # Trim queries if needed
+            state = checkpoint.get("model", checkpoint)
+            num_desired = args.num_queries * args.group_detr
+            for qk in ("refpoint_embed.weight", "query_feat.weight"):
+                if qk in state and state[qk].shape[0] >= num_desired:
+                    state[qk] = state[qk][:num_desired]
 
-            self.model.load_state_dict(checkpoint['model'], strict=False)
+            # >>> circle-safe load: drops 4-out heads and any shape mismatch, then re-inits 3-out heads
+            _safe_load_pretrained_circle(self.model, {"model": state})
+
+            # IMPORTANT: DO NOT call self.model.load_state_dict(checkpoint['model'], strict=False) after this.
+
 
         if args.backbone_lora:
             print("Applying LORA to backbone")
@@ -740,12 +755,20 @@ def get_args_parser():
                         help="L1 box coefficient in the matching cost")
     parser.add_argument('--set_cost_giou', default=2, type=float,
                         help="giou box coefficient in the matching cost")
+    parser.add_argument("--set_cost_center_l1", type=float, default=5.0) # center
+    parser.add_argument("--set_cost_radius_l1", type=float, default=5.0)    # radius
+    parser.add_argument("--set_cost_ciou", type=float, default=2.0)    # ciou
 
+    
     # * Loss coefficients
     parser.add_argument('--cls_loss_coef', default=2, type=float)
     parser.add_argument('--bbox_loss_coef', default=5, type=float)
     parser.add_argument('--giou_loss_coef', default=2, type=float)
     parser.add_argument('--focal_alpha', default=0.25, type=float)
+    
+    parser.add_argument("--center_loss_coef", type=float, default=5.0)
+    parser.add_argument("--radius_loss_coef", type=float, default=5.0)
+    parser.add_argument("--ciou_loss_coef", type=float, default=2.0)
     
     # Loss
     parser.add_argument('--no_aux_loss', dest='aux_loss', action='store_false',
