@@ -33,14 +33,13 @@ from typing import DefaultDict, List, Callable
 
 import numpy as np
 import torch
-import torch.nn as nn
 from peft import LoraConfig, get_peft_model
 from torch.utils.data import DataLoader, DistributedSampler
 
 import rfdetr.util.misc as utils
 from rfdetr.datasets import build_dataset, get_coco_api_from_dataset
 from rfdetr.engine import evaluate, train_one_epoch
-from rfdetr.models import build_model, build_criterion_and_postprocessors
+from rfdetr.models import build_model, build_criterion_and_postprocessors, PostProcess
 from rfdetr.util.benchmark import benchmark
 from rfdetr.util.drop_scheduler import drop_scheduler
 from rfdetr.util.files import download_file
@@ -55,12 +54,14 @@ logger = getLogger(__name__)
 
 HOSTED_MODELS = {
     "rf-detr-base.pth": "https://storage.googleapis.com/rfdetr/rf-detr-base-coco.pth",
+    "rf-detr-base-o365.pth": "https://storage.googleapis.com/rfdetr/top-secret-1234/lwdetr_dinov2_small_o365_checkpoint.pth",
     # below is a less converged model that may be better for finetuning but worse for inference
     "rf-detr-base-2.pth": "https://storage.googleapis.com/rfdetr/rf-detr-base-2.pth",
     "rf-detr-large.pth": "https://storage.googleapis.com/rfdetr/rf-detr-large.pth",
     "rf-detr-nano.pth": "https://storage.googleapis.com/rfdetr/nano_coco/checkpoint_best_regular.pth",
     "rf-detr-small.pth": "https://storage.googleapis.com/rfdetr/small_coco/checkpoint_best_regular.pth",
     "rf-detr-medium.pth": "https://storage.googleapis.com/rfdetr/medium_coco/checkpoint_best_regular.pth",
+    "rf-detr-seg-preview.pt": "https://storage.googleapis.com/rfdetr/rf-detr-seg-preview.pt",
 }
 
 def download_pretrain_weights(pretrain_weights: str, redownload=False):
@@ -74,44 +75,6 @@ def download_pretrain_weights(pretrain_weights: str, redownload=False):
                 pretrain_weights,
             )
 
-def _safe_load_pretrained_circle(model, checkpoint):
-    """Load pretrained weights but drop 4D box-head tensors (and any shape-mismatch)."""
-    state = checkpoint.get("model", checkpoint)
-
-    # 1) Drop known-incompatible regression heads (4 outputs in the ckpt)
-    drop_prefixes = [
-        "bbox_embed.",                         # decoder box head
-        "transformer.enc_out_bbox_embed.",     # encoder two-stage heads
-    ]
-    filtered = {k: v for k, v in state.items() if not any(k.startswith(p) for p in drop_prefixes)}
-
-    # 2) Extra safety: drop any shape-mismatched tensors
-    cur = model.state_dict()
-    really_filtered = {}
-    for k, v in filtered.items():
-        if (k in cur) and (cur[k].shape != v.shape):
-            continue
-        really_filtered[k] = v
-
-    missing, unexpected = model.load_state_dict(really_filtered, strict=False)
-    print(f"[Circle-safe load] loaded {len(really_filtered)} tensors "
-          f"(missing={len(missing)}, unexpected={len(unexpected)})")
-
-    # 3) Re-init the new 3-out circle heads explicitly
-    with torch.no_grad():
-        if hasattr(model, "bbox_embed"):
-            last = model.bbox_embed.layers[-1]
-            if getattr(last, "out_features", None) == 3:
-                nn.init.xavier_uniform_(last.weight)
-                nn.init.zeros_(last.bias)
-        # two-stage heads (if present and now 3-out)
-        if getattr(model, "two_stage", False) and hasattr(model.transformer, "enc_out_bbox_embed"):
-            for be in model.transformer.enc_out_bbox_embed:
-                last = be.layers[-1]
-                if getattr(last, "out_features", None) == 3:
-                    nn.init.xavier_uniform_(last.weight)
-                    nn.init.zeros_(last.bias)
-
 class Model:
     def __init__(self, **kwargs):
         args = populate_args(**kwargs)
@@ -122,29 +85,49 @@ class Model:
         if args.pretrain_weights is not None:
             print("Loading pretrain weights")
             try:
-                checkpoint = torch.load(args.pretrain_weights, map_location="cpu", weights_only=False)
+                checkpoint = torch.load(args.pretrain_weights, map_location='cpu', weights_only=False)
             except Exception as e:
                 print(f"Failed to load pretrain weights: {e}")
-                print("Re-downloading hosted weights…")
+                # re-download weights if they are corrupted
+                print("Failed to load pretrain weights, re-downloading")
                 download_pretrain_weights(args.pretrain_weights, redownload=True)
-                checkpoint = torch.load(args.pretrain_weights, map_location="cpu", weights_only=False)
+                checkpoint = torch.load(args.pretrain_weights, map_location='cpu', weights_only=False)
 
-            # (optional) class names
-            if "args" in checkpoint and hasattr(checkpoint["args"], "class_names"):
-                self.args.class_names = checkpoint["args"].class_names
+            # Extract class_names from checkpoint if available
+            if 'args' in checkpoint and hasattr(checkpoint['args'], 'class_names'):
+                self.args.class_names = checkpoint['args'].class_names
+                self.class_names = checkpoint['args'].class_names
+                
+            checkpoint_num_classes = checkpoint['model']['class_embed.bias'].shape[0]
+            if checkpoint_num_classes != args.num_classes + 1:
+                self.reinitialize_detection_head(checkpoint_num_classes)
+            # add support to exclude_keys
+            # e.g., when load object365 pretrain, do not load `class_embed.[weight, bias]`
+            if args.pretrain_exclude_keys is not None:
+                assert isinstance(args.pretrain_exclude_keys, list)
+                for exclude_key in args.pretrain_exclude_keys:
+                    checkpoint['model'].pop(exclude_key)
+            if args.pretrain_keys_modify_to_load is not None:
+                from rfdetr.util.obj365_to_coco_model import get_coco_pretrain_from_obj365
+                assert isinstance(args.pretrain_keys_modify_to_load, list)
+                for modify_key_to_load in args.pretrain_keys_modify_to_load:
+                    try:
+                        checkpoint['model'][modify_key_to_load] = get_coco_pretrain_from_obj365(
+                            model_without_ddp.state_dict()[modify_key_to_load],
+                            checkpoint['model'][modify_key_to_load]
+                        )
+                    except:
+                        print(f"Failed to load {modify_key_to_load}, deleting from checkpoint")
+                        checkpoint['model'].pop(modify_key_to_load)
 
-            # Trim queries if needed
-            state = checkpoint.get("model", checkpoint)
-            num_desired = args.num_queries * args.group_detr
-            for qk in ("refpoint_embed.weight", "query_feat.weight"):
-                if qk in state and state[qk].shape[0] >= num_desired:
-                    state[qk] = state[qk][:num_desired]
+            # we may want to resume training with a smaller number of groups for group detr
+            num_desired_queries = args.num_queries * args.group_detr
+            query_param_names = ["refpoint_embed.weight", "query_feat.weight"]
+            for name, state in checkpoint['model'].items():
+                if any(name.endswith(x) for x in query_param_names):
+                    checkpoint['model'][name] = state[:num_desired_queries]
 
-            # >>> circle-safe load: drops 4-out heads and any shape mismatch, then re-inits 3-out heads
-            _safe_load_pretrained_circle(self.model, {"model": state})
-
-            # IMPORTANT: DO NOT call self.model.load_state_dict(checkpoint['model'], strict=False) after this.
-
+            self.model.load_state_dict(checkpoint['model'], strict=False)
 
         if args.backbone_lora:
             print("Applying LORA to backbone")
@@ -160,7 +143,7 @@ class Model:
             )
             self.model.backbone[0].encoder = get_peft_model(self.model.backbone[0].encoder, lora_config)
         self.model = self.model.to(self.device)
-        self.criterion, self.postprocessors = build_criterion_and_postprocessors(args)
+        self.postprocess = PostProcess(num_select=args.num_select)
         self.stop_early = False
     
     def reinitialize_detection_head(self, num_classes):
@@ -194,7 +177,7 @@ class Model:
         np.random.seed(seed)
         random.seed(seed)
 
-        criterion, postprocessors = build_criterion_and_postprocessors(args)
+        criterion, postprocess = build_criterion_and_postprocessors(args)
         model = self.model
         model.to(device)
 
@@ -217,7 +200,7 @@ class Model:
 
         dataset_train = build_dataset(image_set='train', args=args, resolution=args.resolution)
         dataset_val = build_dataset(image_set='val', args=args, resolution=args.resolution)
-        dataset_test = build_dataset(image_set='test', args=args, resolution=args.resolution)
+        dataset_test = build_dataset(image_set='test' if args.dataset_file == "roboflow" else "val", args=args, resolution=args.resolution)
 
         # for cosine annealing, calculate total training steps and warmup steps
         total_batch_size_for_lr = args.batch_size * utils.get_world_size() * args.grad_accum_steps
@@ -318,9 +301,12 @@ class Model:
 
         if args.eval:
             test_stats, coco_evaluator = evaluate(
-                model, criterion, postprocessors, data_loader_val, base_ds, device, args)
+                model, criterion, postprocess, data_loader_val, base_ds, device, args)
             if args.output_dir:
-                utils.save_on_master(coco_evaluator.coco_eval["bbox"].eval, output_dir / "eval.pth")
+                if not args.segmentation_head:
+                    utils.save_on_master(coco_evaluator.coco_eval["bbox"].eval, output_dir / "eval.pth")
+                else:
+                    utils.save_on_master(coco_evaluator.coco_eval["segm"].eval, output_dir / "eval.pth")
             return
         
         # for drop
@@ -338,7 +324,6 @@ class Model:
                 args.drop_path, args.epochs, num_training_steps_per_epoch,
                 args.cutoff_epoch, args.drop_mode, args.drop_schedule)
             print("Min DP = %.7f, Max DP = %.7f" % (min(schedules['dp']), max(schedules['dp'])))
-
         print("Start training")
         start_time = time.time()
         best_map_holder = BestMetricHolder(use_ema=args.use_ema)
@@ -385,13 +370,20 @@ class Model:
 
             with torch.inference_mode():
                 test_stats, coco_evaluator = evaluate(
-                    model, criterion, postprocessors, data_loader_val, base_ds, device, args=args
+                    model, criterion, postprocess, data_loader_val, base_ds, device, args=args
                 )
-            map_regular = test_stats["coco_eval_bbox"][0]
+            if not args.segmentation_head:
+                map_regular = test_stats["coco_eval_bbox"][0]
+            else:
+                map_regular = test_stats["coco_eval_masks"][0]
             _isbest = best_map_holder.update(map_regular, epoch, is_ema=False)
             if _isbest:
                 best_map_5095 = max(best_map_5095, map_regular)
-                best_map_50 = max(best_map_50, test_stats["coco_eval_bbox"][1])
+                if not args.segmentation_head:
+                    map50 = test_stats["coco_eval_bbox"][1]
+                else:
+                    map50 = test_stats["coco_eval_masks"][1]
+                best_map_50 = max(best_map_50, map50)
                 checkpoint_path = output_dir / 'checkpoint_best_regular.pth'
                 if not args.dont_save_weights:
                     utils.save_on_master({
@@ -407,14 +399,21 @@ class Model:
                         'n_parameters': n_parameters}
             if args.use_ema:
                 ema_test_stats, _ = evaluate(
-                    self.ema_m.module, criterion, postprocessors, data_loader_val, base_ds, device, args=args
+                    self.ema_m.module, criterion, postprocess, data_loader_val, base_ds, device, args=args
                 )
                 log_stats.update({f'ema_test_{k}': v for k,v in ema_test_stats.items()})
-                map_ema = ema_test_stats["coco_eval_bbox"][0]
+                if not args.segmentation_head:
+                    map_ema = ema_test_stats["coco_eval_bbox"][0]
+                else:
+                    map_ema = ema_test_stats["coco_eval_masks"][0]
                 best_map_ema_5095 = max(best_map_ema_5095, map_ema)
                 _isbest = best_map_holder.update(map_ema, epoch, is_ema=True)
                 if _isbest:
-                    best_map_ema_50 = max(best_map_ema_50, ema_test_stats["coco_eval_bbox"][1])
+                    if not args.segmentation_head:
+                        map_ema_50 = ema_test_stats["coco_eval_bbox"][1]
+                    else:
+                        map_ema_50 = ema_test_stats["coco_eval_masks"][1]
+                    best_map_ema_50 = max(best_map_ema_50, map_ema_50)
                     checkpoint_path = output_dir / 'checkpoint_best_ema.pth'
                     if not args.dont_save_weights:
                         utils.save_on_master({
@@ -452,8 +451,13 @@ class Model:
                         if epoch % 50 == 0:
                             filenames.append(f'{epoch:03}.pth')
                         for name in filenames:
-                            torch.save(coco_evaluator.coco_eval["bbox"].eval,
+                            if not args.segmentation_head:
+                                torch.save(coco_evaluator.coco_eval["bbox"].eval,
+                                        output_dir / "eval" / name)
+                            else:
+                                torch.save(coco_evaluator.coco_eval["segm"].eval,
                                     output_dir / "eval" / name)
+
             
             for callback in callbacks["on_fit_epoch_end"]:
                 callback(log_stats)
@@ -493,14 +497,13 @@ class Model:
             self.model = self.ema_m.module
         self.model.eval()
 
-
         if args.run_test:
             best_state_dict = torch.load(output_dir / 'checkpoint_best_total.pth', map_location='cpu', weights_only=False)['model']
             model.load_state_dict(best_state_dict)
             model.eval()
 
             test_stats, _ = evaluate(
-                model, criterion, postprocessors, data_loader_test, base_ds_test, device, args=args
+                model, criterion, postprocess, data_loader_test, base_ds_test, device, args=args
             )
             print(f"Test results: {test_stats}")
             with open(output_dir / "results.json", "r") as f:
@@ -544,6 +547,12 @@ class Model:
             if backbone_only:
                 features = model(input_tensors)
                 print(f"PyTorch inference output shape: {features.shape}")
+            elif self.args.segmentation_head:
+                outputs = model(input_tensors)
+                dets = outputs['pred_boxes']
+                labels = outputs['pred_logits']
+                masks = outputs['pred_masks']
+                print(f"PyTorch inference output shapes - Boxes: {dets.shape}, Labels: {labels.shape}, Masks: {masks.shape}")
             else:
                 outputs = model(input_tensors)
                 dets = outputs['pred_boxes']
@@ -755,20 +764,15 @@ def get_args_parser():
                         help="L1 box coefficient in the matching cost")
     parser.add_argument('--set_cost_giou', default=2, type=float,
                         help="giou box coefficient in the matching cost")
-    parser.add_argument("--set_cost_center_l1", type=float, default=5.0) # center
-    parser.add_argument("--set_cost_radius_l1", type=float, default=5.0)    # radius
-    parser.add_argument("--set_cost_ciou", type=float, default=2.0)    # ciou
 
-    
     # * Loss coefficients
     parser.add_argument('--cls_loss_coef', default=2, type=float)
     parser.add_argument('--bbox_loss_coef', default=5, type=float)
     parser.add_argument('--giou_loss_coef', default=2, type=float)
     parser.add_argument('--focal_alpha', default=0.25, type=float)
-    
-    parser.add_argument("--center_loss_coef", type=float, default=5.0)
-    parser.add_argument("--radius_loss_coef", type=float, default=5.0)
-    parser.add_argument("--ciou_loss_coef", type=float, default=2.0)
+    parser.add_argument('--set_cost_center_l1', default=5.0, type=float)
+    parser.add_argument('--set_cost_radius_l1', default=5.0, type=float)
+    parser.add_argument('--set_cost_circle_iou', default=2.0, type=float)
     
     # Loss
     parser.add_argument('--no_aux_loss', dest='aux_loss', action='store_false',
@@ -929,6 +933,9 @@ def populate_args(
     bbox_loss_coef=5,
     giou_loss_coef=2,
     focal_alpha=0.25,
+    set_cost_center_l1 = 5.0,
+    set_cost_radius_l1 = 5.0,
+    set_cost_circle_iou = 2.0,
     
     center_loss_coef=5.0,
     radius_loss_coef=5.0,
@@ -1045,6 +1052,9 @@ def populate_args(
         bbox_loss_coef=bbox_loss_coef,
         giou_loss_coef=giou_loss_coef,
         focal_alpha=focal_alpha,
+        set_cost_center_l1=set_cost_center_l1,
+        set_cost_radius_l1=set_cost_radius_l1,
+        set_cost_circle_iou=set_cost_circle_iou,
         center_loss_coef=center_loss_coef,
         radius_loss_coef=radius_loss_coef,
         ciou_loss_coef=ciou_loss_coef,

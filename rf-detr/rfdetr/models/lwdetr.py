@@ -26,8 +26,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from rfdetr.util import box_ops
-from rfdetr.util import circle_ops
+from rfdetr.util import box_ops, circle_ops
 from rfdetr.util.misc import (NestedTensor, nested_tensor_from_tensor_list,
                        accuracy, get_world_size,
                        is_dist_avail_and_initialized)
@@ -35,12 +34,14 @@ from rfdetr.util.misc import (NestedTensor, nested_tensor_from_tensor_list,
 from rfdetr.models.backbone import build_backbone
 from rfdetr.models.matcher import build_matcher
 from rfdetr.models.transformer import build_transformer
+from rfdetr.models.segmentation_head import SegmentationHead, get_uncertain_point_coords_with_randomness, point_sample
 
 class LWDETR(nn.Module):
     """ This is the Group DETR v3 module that performs object detection """
     def __init__(self,
                  backbone,
                  transformer,
+                 segmentation_head,
                  num_classes,
                  num_queries,
                  aux_loss=False,
@@ -64,8 +65,9 @@ class LWDETR(nn.Module):
         self.transformer = transformer
         hidden_dim = transformer.d_model
         self.class_embed = nn.Linear(hidden_dim, num_classes)
-        self.bbox_embed = MLP(hidden_dim, hidden_dim, 3, 3)
-
+        self.bbox_embed = MLP(hidden_dim, hidden_dim, 4, 3)
+        self.segmentation_head = segmentation_head
+        
         query_dim=4
         self.refpoint_embed = nn.Embedding(num_queries * group_detr, query_dim)
         self.query_feat = nn.Embedding(num_queries * group_detr, hidden_dim)
@@ -104,20 +106,19 @@ class LWDETR(nn.Module):
         self._export = False
 
     def reinitialize_detection_head(self, num_classes):
-        # Create new classification head
-        del self.class_embed
-        self.add_module("class_embed", nn.Linear(self.transformer.d_model, num_classes))
+        base = self.class_embed.weight.shape[0]
+        num_repeats = int(math.ceil(num_classes / base))
+        self.class_embed.weight.data = self.class_embed.weight.data.repeat(num_repeats, 1)
+        self.class_embed.weight.data = self.class_embed.weight.data[:num_classes]
+        self.class_embed.bias.data = self.class_embed.bias.data.repeat(num_repeats)
+        self.class_embed.bias.data = self.class_embed.bias.data[:num_classes]
         
-        # Initialize with focal loss bias adjustment
-        prior_prob = 0.01
-        bias_value = -math.log((1 - prior_prob) / prior_prob)
-        self.class_embed.bias.data = torch.ones(num_classes) * bias_value
-
         if self.two_stage:
-            del self.transformer.enc_out_class_embed
-            self.transformer.add_module("enc_out_class_embed", nn.ModuleList(
-                [copy.deepcopy(self.class_embed) for _ in range(self.group_detr)]))
-
+            for enc_out_class_embed in self.transformer.enc_out_class_embed:
+                enc_out_class_embed.weight.data = enc_out_class_embed.weight.data.repeat(num_repeats, 1)
+                enc_out_class_embed.weight.data = enc_out_class_embed.weight.data[:num_classes]
+                enc_out_class_embed.bias.data = enc_out_class_embed.bias.data.repeat(num_repeats)
+                enc_out_class_embed.bias.data = enc_out_class_embed.bias.data[:num_classes]
 
     def export(self):
         self._export = True
@@ -128,7 +129,7 @@ class LWDETR(nn.Module):
                 m.export()
 
     def forward(self, samples: NestedTensor, targets=None):
-        """ The forward expects a NestedTensor, which consists of:
+        """ The forward expects a NestedTensor, which consists of:
                - samples.tensor: batched images, of shape [batch_size x 3 x H x W]
                - samples.mask: a binary mask of shape [batch_size x H x W], containing 1 on padded pixels
 
@@ -170,24 +171,25 @@ class LWDETR(nn.Module):
                 outputs_coord_delta = self.bbox_embed(hs)
                 outputs_coord_cxcy = outputs_coord_delta[..., :2] * ref_unsigmoid[..., 2:] + ref_unsigmoid[..., :2]
                 outputs_coord_wh = outputs_coord_delta[..., 2:].exp() * ref_unsigmoid[..., 2:]
-                outputs_coord_boxes = torch.concat(
+                outputs_coord = torch.concat(
                     [outputs_coord_cxcy, outputs_coord_wh], dim=-1
                 )
             else:
-                # Regress (cx, cy, r) where cx, cy refine the refpoint centers
-                pred = self.bbox_embed(hs)  
-                # Refine centers against the first 2 dims of the 4-D ref point
-                cxcy = (pred[..., :2] + ref_unsigmoid[..., :2]).sigmoid()
-                # Radius is independent (no ref add); keep in (0,1) via sigmoid
-                r = pred[..., 2:3].sigmoid().clamp_min(1e-6)
-                outputs_coord_circles = torch.cat([cxcy, r], dim=-1)
-                outputs_coord_boxes = (self.bbox_embed(hs) + ref_unsigmoid).sigmoid()
+                outputs_coord = (self.bbox_embed(hs) + ref_unsigmoid).sigmoid()
 
             outputs_class = self.class_embed(hs)
 
-            out = {'pred_logits': outputs_class[-1], 'pred_boxes': outputs_coord_boxes[-1], 'pred_circles': outputs_coord_circles[-1]}
+            if self.segmentation_head is not None:
+                outputs_masks = self.segmentation_head(features[0].tensors, hs, samples.tensors.shape[-2:])
+
+#            out = {'pred_logits': outputs_class[-1], 'pred_boxes': outputs_coord[-1]}
+            out = {'pred_logits': outputs_class[-1], 
+                   'pred_boxes': outputs_coord[-1],
+                   'pred_circles': boxes_to_circles(outputs_coord[-1])}
+            if self.segmentation_head is not None:
+                out['pred_masks'] = outputs_masks[-1]
             if self.aux_loss:
-                out['aux_outputs'] = self._set_aux_loss(outputs_class, outputs_coord_boxes)
+                out['aux_outputs'] = self._set_aux_loss(outputs_class, outputs_coord, outputs_masks if self.segmentation_head is not None else None)
 
         if self.two_stage:
             group_detr = self.group_detr if self.training else 1
@@ -196,20 +198,27 @@ class LWDETR(nn.Module):
             for g_idx in range(group_detr):
                 cls_enc_gidx = self.transformer.enc_out_class_embed[g_idx](hs_enc_list[g_idx])
                 cls_enc.append(cls_enc_gidx)
+
             cls_enc = torch.cat(cls_enc, dim=1)
+
+            if self.segmentation_head is not None:
+                masks_enc = self.segmentation_head(features[0].tensors, [hs_enc,], samples.tensors.shape[-2:], skip_blocks=True)
+                masks_enc = torch.cat(masks_enc, dim=1)
+
+            enc_dict = {
+                'pred_logits':  cls_enc,
+                'pred_boxes':   ref_enc,
+                'pred_circles': boxes_to_circles(ref_enc),
+            }
+
             if hs is not None:
-                #out['enc_outputs'] = {'pred_logits': cls_enc, 'pred_boxes': ref_enc}
-                # Ref_enc: [..., 4] (cx, cy, w, h) in (0,1). Convert to (cx, cy, r).
-                cxcy = ref_enc[..., :2]
-                wh   = ref_enc[..., 2:]
-                r    = 0.5 * torch.min(wh[..., :1], wh[..., 1:2])
-                out['enc_outputs'] = {'pred_logits': cls_enc, 'pred_boxes': ref_enc, 'pred_circles': torch.cat([cxcy, r], dim=-1)}
+                out['enc_outputs'] = enc_dict
+                if self.segmentation_head is not None:
+                    out['enc_outputs']['pred_masks'] = masks_enc
             else:
-                #out = {'pred_logits': cls_enc, 'pred_boxes': ref_enc}
-                cxcy = ref_enc[..., :2]
-                wh   = ref_enc[..., 2:]
-                r    = 0.5 * torch.min(wh[..., :1], wh[..., 1:2])
-                out = {'pred_logits': cls_enc, 'pred_boxes': ref_enc, 'pred_circles': torch.cat([cxcy, r], dim=-1)}
+                out = enc_dict
+                if self.segmentation_head is not None:
+                    out['pred_masks'] = masks_enc
 
         return out
 
@@ -222,6 +231,8 @@ class LWDETR(nn.Module):
         hs, ref_unsigmoid, hs_enc, ref_enc = self.transformer(
             srcs, None, poss, refpoint_embed_weight, query_feat_weight)
 
+        outputs_masks = None
+
         if hs is not None:
             if self.bbox_reparam:
                 outputs_coord_delta = self.bbox_embed(hs)
@@ -233,24 +244,44 @@ class LWDETR(nn.Module):
             else:
                 outputs_coord = (self.bbox_embed(hs) + ref_unsigmoid).sigmoid()
             outputs_class = self.class_embed(hs)
+            if self.segmentation_head is not None:
+                outputs_masks = self.segmentation_head(srcs[0], [hs,], tensors.shape[-2:])[0]
         else:
             assert self.two_stage, "if not using decoder, two_stage must be True"
             outputs_class = self.transformer.enc_out_class_embed[0](hs_enc)
-            # outputs_coord = ref_enc
-            cxcy = ref_enc[..., :2]
-            wh   = ref_enc[..., 2:]
-            r    = 0.5 * torch.min(wh[..., :1], wh[..., 1:2])
-            outputs_coord = torch.cat([cxcy, r], dim=-1)
-            
-        return outputs_coord, outputs_class
+            outputs_coord = ref_enc
+            if self.segmentation_head is not None:
+                outputs_masks = self.segmentation_head(srcs[0], [hs_enc,], tensors.shape[-2:], skip_blocks=True)[0]
+
+        if outputs_masks is not None:
+            return outputs_coord, outputs_class, outputs_masks
+        else:
+            return outputs_coord, outputs_class
 
     @torch.jit.unused
-    def _set_aux_loss(self, outputs_class, outputs_coord):
+    def _set_aux_loss(self, outputs_class, outputs_coord, outputs_masks):
         # this is a workaround to make torchscript happy, as torchscript
         # doesn't support dictionary with non-homogeneous values, such
         # as a dict having both a Tensor and a list.
-        return [{'pred_logits': a, 'pred_boxes': b}
-                for a, b in zip(outputs_class[:-1], outputs_coord[:-1])]
+        if outputs_masks is not None:
+            return [
+                {
+                    'pred_logits':  a,
+                    'pred_boxes':   b,
+                    'pred_circles': boxes_to_circles(b),
+                    'pred_masks':   c,
+                }
+                for a, b, c in zip(outputs_class[:-1], outputs_coord[:-1], outputs_masks[:-1])
+            ]
+        else:
+            return [
+                {
+                    'pred_logits':  a,
+                    'pred_boxes':   b,
+                    'pred_circles': boxes_to_circles(b),
+                }
+                for a, b in zip(outputs_class[:-1], outputs_coord[:-1])
+            ]
 
     def update_drop_path(self, drop_path_rate, vit_encoder_num_layers):
         """ """
@@ -276,16 +307,17 @@ class SetCriterion(nn.Module):
         2) we supervise each pair of matched ground-truth / prediction (supervise class and box)
     """
     def __init__(self,
-                 num_classes,
-                 matcher,
-                 weight_dict,
-                 focal_alpha,
-                 losses,
-                 group_detr=1,
-                 sum_group_losses=False,
-                 use_varifocal_loss=False,
-                 use_position_supervised_loss=False,
-                 ia_bce_loss=False,):
+                num_classes,
+                matcher,
+                weight_dict,
+                focal_alpha,
+                losses,
+                group_detr=1,
+                sum_group_losses=False,
+                use_varifocal_loss=False,
+                use_position_supervised_loss=False,
+                ia_bce_loss=False,
+                mask_point_sample_ratio: int = 16,):
         """ Create the criterion.
         Parameters:
             num_classes: number of object categories, omitting the special no-object category
@@ -306,6 +338,7 @@ class SetCriterion(nn.Module):
         self.use_varifocal_loss = use_varifocal_loss
         self.use_position_supervised_loss = use_position_supervised_loss
         self.ia_bce_loss = ia_bce_loss
+        self.mask_point_sample_ratio = mask_point_sample_ratio
 
     def loss_labels(self, outputs, targets, indices, num_boxes, log=True):
         """Classification loss (Binary focal loss)
@@ -428,6 +461,10 @@ class SetCriterion(nn.Module):
 
         losses = {}
         losses['loss_bbox'] = loss_bbox.sum() / num_boxes
+        
+      # wh = src_boxes[..., 2:]  # [N,2] = [w,h]
+      #  loss_square = (wh[:, 0] - wh[:, 1]).abs()          # |w - h|
+      #  losses['loss_square'] = loss_square.sum() / num_boxes
 
         loss_giou = 1 - torch.diag(box_ops.generalized_box_iou(
             box_ops.box_cxcywh_to_xyxy(src_boxes),
@@ -459,7 +496,8 @@ class SetCriterion(nn.Module):
         l1_radius = F.l1_loss(src_circles[:, 2], tgt_circles[:, 2], reduction='none')
 
         # compute per-pair IoU
-        ciou, _ = circle_ops.circle_iou(src_circles, tgt_circles)
+        ciou_mat, _ = circle_ops.circle_iou(src_circles, tgt_circles)
+        ciou = torch.diag(ciou_mat)  # [N_match]
         loss_ciou = 1.0 - ciou
         
         losses = {}
@@ -469,7 +507,65 @@ class SetCriterion(nn.Module):
         losses['loss_circle_iou'] = loss_ciou.sum() / num_boxes
 
         return losses
+    
+    def loss_masks(self, outputs, targets, indices, num_boxes):
+        """Compute BCE-with-logits and Dice losses for segmentation masks on matched pairs.
+        Expects outputs to contain 'pred_masks' of shape [B, Q, H, W] and targets with key 'masks'.
+        """
+        assert 'pred_masks' in outputs, "pred_masks missing in model outputs"
+        pred_masks = outputs['pred_masks']  # [B, Q, H, W]
+        # gather matched prediction masks
+        idx = self._get_src_permutation_idx(indices)
+        src_masks = pred_masks[idx]  # [N, H, W]
+        # handle no matches
+        if src_masks.numel() == 0:
+            return {
+                'loss_mask_ce': src_masks.sum(),
+                'loss_mask_dice': src_masks.sum(),
+            }
+        # gather matched target masks
+        target_masks = torch.cat([t['masks'][j] for t, (_, j) in zip(targets, indices)], dim=0)  # [N, Ht, Wt]
+        
+        # No need to upsample predictions as we are using normalized coordinates :)
+        # N x 1 x H x W
+        src_masks = src_masks.unsqueeze(1)
+        target_masks = target_masks.unsqueeze(1).float()
 
+        num_points = max(src_masks.shape[-2], src_masks.shape[-2] * src_masks.shape[-1] // self.mask_point_sample_ratio)
+
+        with torch.no_grad():
+            # sample point_coords
+            point_coords = get_uncertain_point_coords_with_randomness(
+                src_masks,
+                lambda logits: calculate_uncertainty(logits),
+                num_points,
+                3,
+                0.75,
+            )
+            # get gt labels
+            point_labels = point_sample(
+                target_masks,
+                point_coords,
+                align_corners=False,
+                mode="nearest",
+            ).squeeze(1)
+
+        point_logits = point_sample(
+            src_masks,
+            point_coords,
+            align_corners=False,
+        ).squeeze(1)
+
+        losses = {
+            "loss_mask_ce": sigmoid_ce_loss_jit(point_logits, point_labels, num_boxes),
+            "loss_mask_dice": dice_loss_jit(point_logits, point_labels, num_boxes),
+        }
+
+        del src_masks
+        del target_masks
+        return losses
+    
+ 
     def _get_src_permutation_idx(self, indices):
         # permute predictions following indices
         batch_idx = torch.cat([torch.full_like(src, i) for i, (src, _) in enumerate(indices)])
@@ -487,7 +583,8 @@ class SetCriterion(nn.Module):
             'labels': self.loss_labels,
             'cardinality': self.loss_cardinality,
             'boxes': self.loss_boxes,
-            'circles': self.loss_circles,  
+            'masks': self.loss_masks,
+            'circles': self.loss_circles,
         }
         assert loss in loss_map, f'do you really want to compute {loss} loss?'
         return loss_map[loss](outputs, targets, indices, num_boxes, **kwargs)
@@ -598,6 +695,75 @@ def position_supervised_loss(inputs, targets, num_boxes, alpha: float = 0.25, ga
     return loss.mean(1).sum() / num_boxes
 
 
+def dice_loss(
+        inputs: torch.Tensor,
+        targets: torch.Tensor,
+        num_masks: float,
+    ):
+    """
+    Compute the DICE loss, similar to generalized IOU for masks
+    Args:
+        inputs: A float tensor of arbitrary shape.
+                The predictions for each example.
+        targets: A float tensor with the same shape as inputs. Stores the binary
+                 classification label for each element in inputs
+                (0 for the negative class and 1 for the positive class).
+    """
+    inputs = inputs.sigmoid()
+    inputs = inputs.flatten(1)
+    numerator = 2 * (inputs * targets).sum(-1)
+    denominator = inputs.sum(-1) + targets.sum(-1)
+    loss = 1 - (numerator + 1) / (denominator + 1)
+    return loss.sum() / num_masks
+
+
+dice_loss_jit = torch.jit.script(
+    dice_loss
+)  # type: torch.jit.ScriptModule
+
+
+def sigmoid_ce_loss(
+        inputs: torch.Tensor,
+        targets: torch.Tensor,
+        num_masks: float,
+    ):
+    """
+    Args:
+        inputs: A float tensor of arbitrary shape.
+                The predictions for each example.
+        targets: A float tensor with the same shape as inputs. Stores the binary
+                 classification label for each element in inputs
+                (0 for the negative class and 1 for the positive class).
+    Returns:
+        Loss tensor
+    """
+    loss = F.binary_cross_entropy_with_logits(inputs, targets, reduction="none")
+
+    return loss.mean(1).sum() / num_masks
+
+
+sigmoid_ce_loss_jit = torch.jit.script(
+    sigmoid_ce_loss
+)  # type: torch.jit.ScriptModule
+
+
+def calculate_uncertainty(logits):
+    """
+    We estimate uncerainty as L1 distance between 0.0 and the logit prediction in 'logits' for the
+        foreground class in `classes`.
+    Args:
+        logits (Tensor): A tensor of shape (R, 1, ...) for class-specific or
+            class-agnostic, where R is the total number of predicted masks in all images and C is
+            the number of foreground classes. The values are logits.
+    Returns:
+        scores (Tensor): A tensor of shape (R, 1, ...) that contains uncertainty scores with
+            the most uncertain locations having the highest uncertainty score.
+    """
+    assert logits.shape[1] == 1
+    gt_class_logits = logits.clone()
+    return -(torch.abs(gt_class_logits))
+
+
 class PostProcess(nn.Module):
     """ This module converts the model's output into the format expected by the coco api"""
     def __init__(self, num_select=300) -> None:
@@ -614,6 +780,7 @@ class PostProcess(nn.Module):
                           For visualization, this should be the image size after data augment, but before padding
         """
         out_logits, out_bbox = outputs['pred_logits'], outputs['pred_boxes']
+        out_masks = outputs.get('pred_masks', None)
 
         assert len(out_logits) == len(target_sizes)
         assert target_sizes.shape[1] == 2
@@ -623,25 +790,27 @@ class PostProcess(nn.Module):
         scores = topk_values
         topk_boxes = topk_indexes // out_logits.shape[2]
         labels = topk_indexes % out_logits.shape[2]
-        #boxes = box_ops.box_cxcywh_to_xyxy(out_bbox)
-        #boxes = torch.gather(boxes, 1, topk_boxes.unsqueeze(-1).repeat(1,1,4))
-        circles = torch.gather(out_bbox, 1, topk_boxes.unsqueeze(-1).repeat(1,1,3))
+        boxes = box_ops.box_cxcywh_to_xyxy(out_bbox)
+        boxes = torch.gather(boxes, 1, topk_boxes.unsqueeze(-1).repeat(1,1,4))
 
         # and from relative [0, 1] to absolute [0, height] coordinates
         img_h, img_w = target_sizes.unbind(1)
         scale_fct = torch.stack([img_w, img_h, img_w, img_h], dim=1)
         boxes = boxes * scale_fct[:, None, :]
-        
-        # convert normalized (cx, cy, r) to absolute pixels
-        # r was normalized by max(W,H);
-        scale_xy = torch.stack([img_w, img_h], dim=1)[:, None, :]          # [B,1,2]
-        scale_r  = torch.max(img_w, img_h).unsqueeze(1).unsqueeze(1)       # [B,1,1]
-        circles_abs = circles.clone()
-        circles_abs[..., :2] = circles[..., :2] * scale_xy
-        circles_abs[...,  2:] = circles[...,  2:] * scale_r
 
-        # results = [{'scores': s, 'labels': l, 'circles': c} for s, l, c in zip(scores, labels, circles_abs)]
-        results = [{'scores': s, 'labels': l, 'boxes': b, 'circles': c} for s, l, b, c in zip(scores, labels, boxes, circles)]
+        # Optionally gather masks corresponding to the same top-K queries and resize to original size
+        results = []
+        if out_masks is not None:
+            for i in range(out_masks.shape[0]):
+                res_i = {'scores': scores[i], 'labels': labels[i], 'boxes': boxes[i]}
+                k_idx = topk_boxes[i]
+                masks_i = torch.gather(out_masks[i], 0, k_idx.unsqueeze(-1).unsqueeze(-1).repeat(1, out_masks.shape[-2], out_masks.shape[-1]))  # [K, Hm, Wm]
+                h, w = target_sizes[i].tolist()
+                masks_i = F.interpolate(masks_i.unsqueeze(1), size=(int(h), int(w)), mode='bilinear', align_corners=False)  # [K,1,H,W]
+                res_i['masks'] = masks_i > 0.0
+                results.append(res_i)
+        else:
+            results = [{'scores': s, 'labels': l, 'boxes': b} for s, l, b in zip(scores, labels, boxes)]
 
         return results
 
@@ -706,9 +875,12 @@ def build_model(args):
     args.num_feature_levels = len(args.projector_scale)
     transformer = build_transformer(args)
 
+    segmentation_head = SegmentationHead(args.hidden_dim, args.dec_layers, downsample_ratio=args.mask_downsample_ratio) if args.segmentation_head else None
+
     model = LWDETR(
         backbone,
         transformer,
+        segmentation_head,
         num_classes=num_classes,
         num_queries=args.num_queries,
         aux_loss=args.aux_loss,
@@ -722,14 +894,16 @@ def build_model(args):
 def build_criterion_and_postprocessors(args):
     device = torch.device(args.device)
     matcher = build_matcher(args)
-    # Circle loss weights (define these in your args/config)
-    weight_dict = {
-        'loss_ce': args.cls_loss_coef,
+    weight_dict = {'loss_ce': args.cls_loss_coef, 
+    #    'loss_bbox': args.bbox_loss_coef,     
+    #    'loss_giou':      args.giou_loss_coef,
         'loss_center_l1': args.center_loss_coef,
         'loss_radius_l1': args.radius_loss_coef,
-        'loss_circle_iou': args.ciou_loss_coef,
-    }
-
+        'loss_circle_iou': args.ciou_loss_coef}
+    weight_dict['loss_giou'] = args.giou_loss_coef
+    if args.segmentation_head:
+        weight_dict['loss_mask_ce'] = args.mask_ce_loss_coef
+        weight_dict['loss_mask_dice'] = args.mask_dice_loss_coef
     # TODO this is a hack
     if args.aux_loss:
         aux_weight_dict = {}
@@ -739,19 +913,48 @@ def build_criterion_and_postprocessors(args):
             aux_weight_dict.update({k + f'_enc': v for k, v in weight_dict.items()})
         weight_dict.update(aux_weight_dict)
 
-    losses = ['labels', 'circles', 'cardinality']
+    losses = ['labels', 'boxes', 'cardinality', 'circles']
+    if args.segmentation_head:
+        losses.append('masks')
 
     try:
         sum_group_losses = args.sum_group_losses
     except:
         sum_group_losses = False
-    criterion = SetCriterion(args.num_classes + 1, matcher=matcher, weight_dict=weight_dict,
-                             focal_alpha=args.focal_alpha, losses=losses, 
-                             group_detr=args.group_detr, sum_group_losses=sum_group_losses,
-                             use_varifocal_loss = args.use_varifocal_loss,
-                             use_position_supervised_loss=args.use_position_supervised_loss,
-                             ia_bce_loss=args.ia_bce_loss)
+    if args.segmentation_head:
+        criterion = SetCriterion(args.num_classes + 1, matcher=matcher, weight_dict=weight_dict,
+                                focal_alpha=args.focal_alpha, losses=losses, 
+                                group_detr=args.group_detr, sum_group_losses=sum_group_losses,
+                                use_varifocal_loss = args.use_varifocal_loss,
+                                use_position_supervised_loss=args.use_position_supervised_loss,
+                                ia_bce_loss=args.ia_bce_loss,
+                                mask_point_sample_ratio=args.mask_point_sample_ratio)
+    else:
+        criterion = SetCriterion(args.num_classes + 1, matcher=matcher, weight_dict=weight_dict,
+                                focal_alpha=args.focal_alpha, losses=losses, 
+                                group_detr=args.group_detr, sum_group_losses=sum_group_losses,
+                                use_varifocal_loss = args.use_varifocal_loss,
+                                use_position_supervised_loss=args.use_position_supervised_loss,
+                                ia_bce_loss=args.ia_bce_loss)
     criterion.to(device)
-    postprocessors = {'bbox': PostProcess(num_select=args.num_select)}
+    postprocess = PostProcess(num_select=args.num_select)
 
-    return criterion, postprocessors
+    return criterion, postprocess
+
+def boxes_to_circles(boxes: torch.Tensor) -> torch.Tensor:
+    """
+    Convert DETR-style boxes [cx, cy, w, h] to circles [cx, cy, r].
+
+    All coordinates are normalized to [0, 1] relative to image width/height.
+
+    Returns:
+        Tensor of shape (..., 3) in [cx, cy, r].
+    """
+    if boxes.numel() == 0:
+        # empty (no predictions)
+        return boxes.new_zeros(*boxes.shape[:-1], 3)
+
+    cx, cy, w, h = boxes.unbind(-1)
+
+    r = 0.5 * torch.min(w, h)
+    return torch.stack((cx, cy, r), dim=-1)

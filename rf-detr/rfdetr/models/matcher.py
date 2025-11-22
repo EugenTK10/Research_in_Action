@@ -23,9 +23,12 @@ import numpy as np
 import torch
 from scipy.optimize import linear_sum_assignment
 from torch import nn
+import torch.nn.functional as F
 
-from rfdetr.util.box_ops import box_cxcywh_to_xyxy, generalized_box_iou
+from rfdetr.util.box_ops import box_cxcywh_to_xyxy, generalized_box_iou, batch_sigmoid_ce_loss, batch_dice_loss
 from rfdetr.util import circle_ops
+from rfdetr.models.segmentation_head import point_sample
+
 
 class HungarianMatcher(nn.Module):
     """This class computes an assignment between the targets and the predictions of the network
@@ -34,12 +37,8 @@ class HungarianMatcher(nn.Module):
     while the others are un-matched (and thus treated as non-objects).
     """
 
-    def __init__(self, cost_class: float = 1, 
-                 cost_bbox: float = 1, 
-                 cost_giou: float = 1, 
-                 focal_alpha: float = 0.25, 
-                 use_pos_only: bool = False,
-                 use_position_modulated_cost: bool = False, 
+    def __init__(self, cost_class: float = 1, cost_bbox: float = 1, cost_giou: float = 1, focal_alpha: float = 0.25, use_pos_only: bool = False,
+                 use_position_modulated_cost: bool = False, mask_point_sample_ratio: int = 16, cost_mask_ce: float = 1, cost_mask_dice: float = 1,
                  cost_center_l1: float = 1, 
                  cost_radius_l1: float=1, 
                  cost_circle_iou: float = 1):
@@ -51,15 +50,17 @@ class HungarianMatcher(nn.Module):
         """
         super().__init__()
         self.cost_class = cost_class
-    #    self.cost_bbox = cost_bbox
-    #    self.cost_giou = cost_giou
+        self.cost_bbox = cost_bbox
+        self.cost_giou = cost_giou
+        assert cost_class != 0 or cost_bbox != 0 or cost_giou != 0, "all costs cant be 0"
+        assert cost_class != 0 or cost_center_l1 !=0 or cost_radius_l1 !=0 or cost_circle_iou !=0, "all costs cant be 0"
+        self.focal_alpha = focal_alpha
+        self.mask_point_sample_ratio = mask_point_sample_ratio
+        self.cost_mask_ce = cost_mask_ce
+        self.cost_mask_dice = cost_mask_dice
         self.cost_center_l1 = cost_center_l1
         self.cost_radius_l1 = cost_radius_l1
         self.cost_circle_iou = cost_circle_iou
-    
-        assert cost_class != 0 or cost_center_l1 !=0 or cost_radius_l1 !=0 or cost_circle_iou !=0, "all costs cant be 0"
-        
-        self.focal_alpha = focal_alpha
 
     @torch.no_grad()
     def forward(self, outputs, targets, group_detr=1):
@@ -72,6 +73,7 @@ class HungarianMatcher(nn.Module):
                  "labels": Tensor of dim [num_target_boxes] (where num_target_boxes is the number of ground-truth
                            objects in the target) containing the class labels
                  "boxes": Tensor of dim [num_target_boxes, 4] containing the target box coordinates
+                 "masks": Tensor of dim [num_target_boxes, H, W] containing the target mask coordinates
             group_detr: Number of groups used for matching.
         Returns:
             A list of size batch_size, containing tuples of (index_i, index_j) where:
@@ -83,68 +85,126 @@ class HungarianMatcher(nn.Module):
         bs, num_queries = outputs["pred_logits"].shape[:2]
 
         # We flatten to compute the cost matrices in a batch
-        out_prob = outputs["pred_logits"].flatten(0, 1).sigmoid()  # [batch_size * num_queries, num_classes]
+        flat_pred_logits = outputs["pred_logits"].flatten(0, 1)
+        out_prob = flat_pred_logits.sigmoid()  # [batch_size * num_queries, num_classes]
         out_bbox = outputs["pred_boxes"].flatten(0, 1)  # [batch_size * num_queries, 4]
-        out_circle = outputs["pred_circles"].flatten(0, 1)  # [batch_size * num_queries, 3]
 
         # Also concat the target labels and boxes
         tgt_ids = torch.cat([v["labels"] for v in targets])
         tgt_bbox = torch.cat([v["boxes"] for v in targets])
-        tgt_circle = torch.cat([v["circles"] for v in targets])
+
+        masks_present = "masks" in targets[0]
+
+        if masks_present:
+            tgt_masks = torch.cat([v["masks"] for v in targets])
+            out_masks = outputs["pred_masks"].flatten(0, 1)
 
         # Compute the giou cost betwen boxes
-        #giou = generalized_box_iou(box_cxcywh_to_xyxy(out_bbox), box_cxcywh_to_xyxy(tgt_bbox))
-        #cost_giou = -giou
+        giou = generalized_box_iou(box_cxcywh_to_xyxy(out_bbox), box_cxcywh_to_xyxy(tgt_bbox))
+        cost_giou = -giou
 
         # Compute the classification cost.
         alpha = 0.25
         gamma = 2.0
         
-        neg_cost_class = (1 - alpha) * (out_prob ** gamma) * (-(1 - out_prob + 1e-8).log())
-        pos_cost_class = alpha * ((1 - out_prob) ** gamma) * (-(out_prob + 1e-8).log())
-        cost_class = pos_cost_class[:, tgt_ids] - neg_cost_class[:, tgt_ids]
-        
-        P = out_circle.shape[0]
-        T = tgt_circle.shape[0]
-        
-        if T == 0:
-            # No targets at all: no matches; handle gracefully
-            sizes = [0 for _ in targets]
-            return [(torch.as_tensor([], dtype=torch.int64),
-                     torch.as_tensor([], dtype=torch.int64)) for _ in sizes]
-            
-        # Pairwise center L1: [P, T]
-        pc = out_circle[:, :2].unsqueeze(1)    # [P,1,2]
-        tc = tgt_circle[:, :2].unsqueeze(0)    # [1,T,2]
-        cost_center = (pc - tc).abs().sum(-1)
-        
-        # Pairwise radius L1: [P, T]
-        pr = out_circle[:, 2].unsqueeze(1)     # [P,1]
-        tr = tgt_circle[:, 2].unsqueeze(0)     # [1,T]
-        cost_radius = (pr - tr).abs()
-        
-        # Pairwise Circle IoU: [P, T]
-        ciou = circle_ops.circle_iou(out_circle, tgt_circle)
-        cost_ciou = 1.0 - ciou
-        
-        # Final cost matrix
-        C = (
-            self.cost_class * cost_class
-            + self.cost_center_l1 * cost_center
-            + self.cost_radius_l1 * cost_radius
-            + self.cost_circle_iou * cost_ciou
+        use_circle_costs = (
+            "pred_circles" in outputs
+            and "circles" in targets[0]
+            and (self.cost_center_l1 != 0 or self.cost_radius_l1 != 0 or self.cost_circle_iou != 0)
         )
 
+        if use_circle_costs:
+            # [P, 3] where P = bs * num_queries
+            out_circles = outputs["pred_circles"].flatten(0, 1)
+            # [T, 3] where T = total number of GT across batch
+            tgt_circles = torch.cat([v["circles"] for v in targets])
+
+            # L1 on circle centers (cx, cy)
+            cost_center_l1 = torch.cdist(
+                out_circles[:, :2],  # [P, 2]
+                tgt_circles[:, :2],  # [T, 2]
+                p=1,
+            )  # [P, T]
+
+            # L1 on radius (r)
+            cost_radius_l1 = torch.cdist(
+                out_circles[:, 2:3],  # [P, 1]
+                tgt_circles[:, 2:3],  # [T, 1]
+                p=1,
+            )  # [P, T]
+
+            # Circle IoU cost = 1 - IoU
+            circle_iou_mat, _ = circle_ops.circle_iou(out_circles, tgt_circles)  # [P, T]
+            cost_circle_iou = 1.0 - circle_iou_mat
+        
+        # neg_cost_class = (1 - alpha) * (out_prob ** gamma) * (-(1 - out_prob + 1e-8).log())
+        # pos_cost_class = alpha * ((1 - out_prob) ** gamma) * (-(out_prob + 1e-8).log())
+        # we refactor these with logsigmoid for numerical stability
+        neg_cost_class = (1 - alpha) * (out_prob ** gamma) * (-F.logsigmoid(-flat_pred_logits))
+        pos_cost_class = alpha * ((1 - out_prob) ** gamma) * (-F.logsigmoid(flat_pred_logits))
+        cost_class = pos_cost_class[:, tgt_ids] - neg_cost_class[:, tgt_ids]
 
         # Compute the L1 cost between boxes
-        #cost_bbox = torch.cdist(out_bbox, tgt_bbox, p=1)
+        cost_bbox = torch.cdist(out_bbox, tgt_bbox, p=1)
+
+        if masks_present:
+            # Resize predicted masks to target mask size if needed
+            # if out_masks.shape[-2:] != tgt_masks.shape[-2:]:
+            #     # out_masks = F.interpolate(out_masks.unsqueeze(1), size=tgt_masks.shape[-2:], mode="bilinear", align_corners=False).squeeze(1)
+            #     tgt_masks = F.interpolate(tgt_masks.unsqueeze(1).float(), size=out_masks.shape[-2:], mode="bilinear", align_corners=False).squeeze(1)
+
+            # # Flatten masks
+            # pred_masks_logits = out_masks.flatten(1)  # [P, HW]
+            # tgt_masks_flat = tgt_masks.flatten(1).float()  # [T, HW]
+
+            num_points = out_masks.shape[-2] * out_masks.shape[-1] // self.mask_point_sample_ratio
+
+            tgt_masks = tgt_masks.to(out_masks.dtype)
+
+            point_coords = torch.rand(1, num_points, 2, device=out_masks.device)
+            pred_masks_logits = point_sample(out_masks.unsqueeze(1), point_coords.repeat(out_masks.shape[0], 1, 1), align_corners=False).squeeze(1)
+            tgt_masks_flat = point_sample(tgt_masks.unsqueeze(1), point_coords.repeat(tgt_masks.shape[0], 1, 1), align_corners=False, mode="nearest").squeeze(1)
+
+            # Binary cross-entropy with logits cost (mean over pixels), computed pairwise efficiently
+            cost_mask_ce = batch_sigmoid_ce_loss(pred_masks_logits, tgt_masks_flat)
+
+            # Dice loss cost (1 - dice coefficient)
+            cost_mask_dice = batch_dice_loss(pred_masks_logits, tgt_masks_flat)
 
         # Final cost matrix
-        #C = self.cost_bbox * cost_bbox + self.cost_class * cost_class + self.cost_giou * cost_giou
-        #C = C.view(bs, num_queries, -1).cpu()
+        C = self.cost_bbox * cost_bbox + self.cost_class * cost_class + self.cost_giou * cost_giou
+        if masks_present:
+            C = C + self.cost_mask_ce * cost_mask_ce + self.cost_mask_dice * cost_mask_dice
+            
+                # Final cost matrix (boxes + class + masks)
+        C = (
+            self.cost_bbox * cost_bbox
+            + self.cost_class * cost_class
+            + self.cost_giou * cost_giou
+        )
+        if masks_present:
+            C = (
+                C
+                + self.cost_mask_ce * cost_mask_ce
+                + self.cost_mask_dice * cost_mask_dice
+            )
 
-        #sizes = [len(v["boxes"]) for v in targets]
-        sizes = [len(v["circles"]) for v in targets]
+        # Add circle-based terms if available
+        if use_circle_costs:
+            C = (
+                C
+                + self.cost_center_l1 * cost_center_l1
+                + self.cost_radius_l1 * cost_radius_l1
+                + self.cost_circle_iou * cost_circle_iou
+            )    
+        
+        C = C.view(bs, num_queries, -1).float().cpu()  # convert to float because bfloat16 doesn't play nicely with CPU
+
+        # we assume any good match will not cause NaN or Inf, so we replace them with a large value
+        max_cost = C.max() if C.numel() > 0 else 0
+        C[C.isinf() | C.isnan()] = max_cost * 2
+
+        sizes = [len(v["boxes"]) for v in targets]
         indices = []
         g_num_queries = num_queries // group_detr
         C_list = C.split(g_num_queries, dim=1)
@@ -162,12 +222,30 @@ class HungarianMatcher(nn.Module):
 
 
 def build_matcher(args):
-    return HungarianMatcher(
-        cost_class=args.set_cost_class,
-        cost_bbox=args.set_cost_bbox,
-        cost_giou=args.set_cost_giou,
-        cost_center_l1=args.center_loss_coef,
-        cost_radius_l1=args.radius_loss_coef,
-        cost_circle_iou=args.ciou_loss_coef,
-        focal_alpha=args.focal_alpha,
-        )
+    
+    cost_center_l1  = getattr(args, "set_cost_center_l1", 0.0)
+    cost_radius_l1  = getattr(args, "set_cost_radius_l1", 0.0)
+    cost_circle_iou = getattr(args, "set_cost_circle_iou", 0.0)
+    
+    if args.segmentation_head:
+        return HungarianMatcher(
+            cost_class=args.set_cost_class,
+            cost_bbox=args.set_cost_bbox,
+            cost_giou=args.set_cost_giou,
+            focal_alpha=args.focal_alpha,
+            cost_mask_ce=args.mask_ce_loss_coef,
+            cost_mask_dice=args.mask_dice_loss_coef,
+            mask_point_sample_ratio=args.mask_point_sample_ratio,
+            cost_center_l1=args.set_cost_center_l1,
+            cost_radius_l1=args.set_cost_radius_l1,
+            cost_circle_iou=args.set_cost_circle_iou,)
+    else:
+        return HungarianMatcher(
+            cost_class=args.set_cost_class,
+            cost_bbox=args.set_cost_bbox,
+            cost_giou=args.set_cost_giou,
+            focal_alpha=args.focal_alpha,
+            cost_center_l1=args.set_cost_center_l1,
+            cost_radius_l1=args.set_cost_radius_l1,
+            cost_circle_iou=args.set_cost_circle_iou,
+            )

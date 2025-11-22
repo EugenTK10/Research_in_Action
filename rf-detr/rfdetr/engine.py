@@ -25,9 +25,8 @@ import random
 import torch
 import torch.nn.functional as F
 
-
-from rfdetr.util import circle_ops
 import rfdetr.util.misc as utils
+from rfdetr.util import circle_ops
 from rfdetr.datasets.coco_eval import CocoEvaluator
 from rfdetr.datasets.coco import compute_multi_scale_scales
 
@@ -90,7 +89,6 @@ def train_one_epoch(
     for data_iter_step, (samples, targets) in enumerate(
         metric_logger.log_every(data_loader, print_freq, header)
     ):
-        print(targets)
         it = start_steps + data_iter_step
         callback_dict = {
             "step": it,
@@ -116,9 +114,9 @@ def train_one_epoch(
             scales = compute_multi_scale_scales(args.resolution, args.expanded_scales, args.patch_size, args.num_windows)
             random.seed(it)
             scale = random.choice(scales)
-            with torch.inference_mode():
-                samples.tensors = F.interpolate(samples.tensors, size=scale, mode='bilinear', align_corners=False)
-                samples.mask = F.interpolate(samples.mask.unsqueeze(1).float(), size=scale, mode='nearest').squeeze(1).bool()
+            
+            samples.tensors = F.interpolate(samples.tensors, size=scale, mode='bilinear', align_corners=False)
+            samples.mask = F.interpolate(samples.mask.unsqueeze(1).float(), size=scale, mode='nearest').squeeze(1).bool()
 
         for i in range(args.grad_accum_steps):
             start_idx = i * sub_batch_size
@@ -127,6 +125,11 @@ def train_one_epoch(
             new_samples = NestedTensor(new_samples_tensors, samples.mask[start_idx:final_idx])
             new_samples = new_samples.to(device)
             new_targets = [{k: v.to(device) for k, v in t.items()} for t in targets[start_idx:final_idx]]
+
+            for t in new_targets:
+                if "boxes" in t:
+                    # t["boxes"] is expected to be normalized cxcywh (standard DETR format)
+                    t["circles"] = boxes_to_circles(t["boxes"])
 
             with autocast(**get_autocast_args(args)):
                 outputs = model(new_samples, new_targets)
@@ -251,171 +254,8 @@ def coco_extended_metrics(coco_eval):
         "precision": macro_precision,
         "recall"   : macro_recall
     }
-    
-def compute_circle_map(predictions, targets, num_classes, iou_thresholds=None):
-    """
-    predictions: dict[image_id] -> {
-        'scores':  [K],
-        'labels':  [K],
-        'circles': [K, 3]  # abs (cx, cy, r)
-    }
-    targets: dict[image_id] -> {
-        'labels':  [N],
-        'circles': [N, 3]  # abs (cx, cy, r)
-    }
-    num_classes: number of foreground classes (no "no-object")
-    iou_thresholds: list/1D tensor of IoU thresholds
-    """
-    if iou_thresholds is None:
-        iou_thresholds = torch.arange(0.50, 0.96, 0.05)
 
-    device = next(iter(predictions.values()))["circles"].device \
-             if len(predictions) > 0 else torch.device("cpu")
-
-    iou_thresholds = iou_thresholds.to(device)
-
-    aps_all = []       # AP averaged over classes for each IoU thr
-    aps_50_per_class = []
-
-    # loop classes 0..num_classes-1 (assuming labels already remapped)
-    for c in range(num_classes):
-        # collect gt circles per image for this class
-        gt_by_img = {}
-        total_gt = 0
-        for img_id, tgt in targets.items():
-            mask = (tgt["labels"] == c)
-            if mask.any():
-                g = tgt["circles"][mask]
-                gt_by_img[img_id] = {
-                    "circles": g,
-                    "matched": torch.zeros(len(g), dtype=torch.bool, device=device),
-                }
-                total_gt += len(g)
-
-        if total_gt == 0:
-            # no GT for this class -> skip in mAP (like COCO does)
-            continue
-
-        # collect predictions for this class
-        preds = []
-        for img_id, pred in predictions.items():
-            mask = (pred["labels"] == c)
-            if mask.any():
-                scores = pred["scores"][mask]
-                circles = pred["circles"][mask]
-                for s, circ in zip(scores, circles):
-                    preds.append((img_id, s.item(), circ))
-
-        if len(preds) == 0:
-            # no predictions for this class
-            continue
-
-        # sort by score descending
-        preds.sort(key=lambda x: x[1], reverse=True)
-
-        # for each IoU threshold, compute precision-recall + AP
-        ap_per_thr = []
-        ap50_for_cls = None
-
-        for thr in iou_thresholds:
-            tp = []
-            fp = []
-
-            # reset matches for this threshold
-            for v in gt_by_img.values():
-                v["matched"].zero_()
-
-            for (img_id, score, pred_circ) in preds:
-                if img_id not in gt_by_img:
-                    # no GT of this class in this image
-                    fp.append(1.0)
-                    tp.append(0.0)
-                    continue
-
-                gt_entry = gt_by_img[img_id]
-                gt_circles = gt_entry["circles"]
-                matched = gt_entry["matched"]
-
-                if len(gt_circles) == 0:
-                    fp.append(1.0)
-                    tp.append(0.0)
-                    continue
-
-                # IoU between this pred and all GT in this image
-                ious = circle_iou(
-                    pred_circ.unsqueeze(0),
-                    gt_circles
-                ).squeeze(0)  # [num_gt]
-
-                max_iou, max_idx = ious.max(dim=0)
-                if max_iou >= thr and not matched[max_idx]:
-                    tp.append(1.0)
-                    fp.append(0.0)
-                    matched[max_idx] = True
-                else:
-                    fp.append(1.0)
-                    tp.append(0.0)
-
-            if len(tp) == 0:
-                ap_per_thr.append(0.0)
-                if abs(float(thr.item()) - 0.5) < 1e-6:
-                    ap50_for_cls = 0.0
-                continue
-
-            tp = torch.tensor(tp, device=device)
-            fp = torch.tensor(fp, device=device)
-
-            cum_tp = torch.cumsum(tp, dim=0)
-            cum_fp = torch.cumsum(fp, dim=0)
-
-            recalls = cum_tp / (total_gt + 1e-8)
-            precisions = cum_tp / (cum_tp + cum_fp + 1e-8)
-
-            # standard 11-pt or continuous AP; we use continuous (like COCO):
-            # interpolate precision envelope
-            mrec = torch.cat([torch.tensor([0.0], device=device), recalls, torch.tensor([1.0], device=device)])
-            mpre = torch.cat([torch.tensor([0.0], device=device), precisions, torch.tensor([0.0], device=device)])
-
-            for i in range(mpre.size(0) - 1, 0, -1):
-                mpre[i - 1] = torch.maximum(mpre[i - 1], mpre[i])
-
-            # integrate over recall changes
-            idx = (mrec[1:] != mrec[:-1]).nonzero(as_tuple=False).squeeze(-1)
-            ap = float(((mrec[idx + 1] - mrec[idx]) * mpre[idx + 1]).sum().item())
-            ap_per_thr.append(ap)
-
-            if abs(float(thr.item()) - 0.5) < 1e-6:
-                ap50_for_cls = ap
-
-        if len(ap_per_thr) > 0:
-            aps_all.append(ap_per_thr)
-            if ap50_for_cls is not None:
-                aps_50_per_class.append(ap50_for_cls)
-
-    if len(aps_all) == 0:
-        # no classes with GT, avoid NaNs
-        return {
-            "circle_map_50_95": 0.0,
-            "circle_map_50": 0.0,
-            "circle_per_class": [],
-        }
-
-    aps_all = torch.tensor(aps_all)  # [num_valid_classes, num_thr]
-    map_50_95 = float(aps_all.mean().item())
-
-    if len(aps_50_per_class) > 0:
-        map_50 = float(torch.tensor(aps_50_per_class).mean().item())
-    else:
-        map_50 = 0.0
-
-    return {
-        "circle_map_50_95": map_50_95,
-        "circle_map_50": map_50,
-        # optional: could expose per-class APs if you track class names here
-    }
-
-
-def evaluate(model, criterion, postprocessors, data_loader, base_ds, device, args=None):
+def evaluate(model, criterion, postprocess, data_loader, base_ds, device, args=None):
     model.eval()
     if args.fp16_eval:
         model.half()
@@ -427,12 +267,8 @@ def evaluate(model, criterion, postprocessors, data_loader, base_ds, device, arg
     )
     header = "Test:"
 
-    iou_types = tuple(k for k in ("segm", "bbox") if k in postprocessors.keys())
+    iou_types = ("bbox",) if not args.segmentation_head else ("bbox", "segm")
     coco_evaluator = CocoEvaluator(base_ds, iou_types)
-    
-    # For circle-based evaluation
-    all_predictions = {}
-    all_targets = {}
 
     for samples, targets in metric_logger.log_every(data_loader, 10, header):
         samples = samples.to(device)
@@ -440,6 +276,12 @@ def evaluate(model, criterion, postprocessors, data_loader, base_ds, device, arg
 
         if args.fp16_eval:
             samples.tensors = samples.tensors.half()
+            
+        # NEW: derive circles from ground-truth boxes for eval loss
+        for t in targets:
+            if "boxes" in t:
+                t["circles"] = boxes_to_circles(t["boxes"])
+
 
         # Add autocast for evaluation
         with autocast(**get_autocast_args(args)):
@@ -480,42 +322,13 @@ def evaluate(model, criterion, postprocessors, data_loader, base_ds, device, arg
         metric_logger.update(class_error=loss_dict_reduced["class_error"])
 
         orig_target_sizes = torch.stack([t["orig_size"] for t in targets], dim=0)
-        results = postprocessors["bbox"](outputs, orig_target_sizes)
+        results_all = postprocess(outputs, orig_target_sizes)
         res = {
             target["image_id"].item(): output
-            for target, output in zip(targets, results)
+            for target, output in zip(targets, results_all)
         }
         if coco_evaluator is not None:
             coco_evaluator.update(res)
-            
-    # Collect predictions & targets for circle metrics
-    for tgt, out in zip(targets, results):
-        img_id = int(tgt["image_id"].item())
-
-        # predictions already have abs 'circles' from PostProcess
-        all_predictions[img_id] = {
-            "scores": out["scores"].detach(),
-            "labels": out["labels"].detach(),
-            "circles": out["circles"].detach(),
-        }
-
-        # build absolute GT circles to match this convention
-        # tgt["circles"]: normalized (cx, cy, r)
-        H, W = tgt["orig_size"].tolist()
-        g_c = tgt["circles"]
-        if g_c.numel() > 0:
-            gt_circles_abs = g_c.clone()
-            gt_circles_abs[:, 0] = gt_circles_abs[:, 0] * W
-            gt_circles_abs[:, 1] = gt_circles_abs[:, 1] * H
-            gt_circles_abs[:, 2] = gt_circles_abs[:, 2] * max(W, H)
-        else:
-            gt_circles_abs = g_c
-
-        all_targets[img_id] = {
-            "labels": tgt["labels"].detach(),
-            "circles": gt_circles_abs.detach(),
-        }
-
 
     # gather the stats from all processes
     metric_logger.synchronize_between_processes()
@@ -531,20 +344,28 @@ def evaluate(model, criterion, postprocessors, data_loader, base_ds, device, arg
     if coco_evaluator is not None:
         results_json = coco_extended_metrics(coco_evaluator.coco_eval["bbox"])
         stats["results_json"] = results_json
-        if "bbox" in postprocessors.keys():
+        if "bbox" in iou_types:
             stats["coco_eval_bbox"] = coco_evaluator.coco_eval["bbox"].stats.tolist()
 
-        if "segm" in postprocessors.keys():
+        if "segm" in iou_types:
+            results_json = coco_extended_metrics(coco_evaluator.coco_eval["segm"])
             stats["coco_eval_masks"] = coco_evaluator.coco_eval["segm"].stats.tolist()
-            
-    # Circle-based metrics (if we have predictions/targets)
-    if len(all_predictions) > 0 and len(all_targets) > 0:
-        # args.num_classes is foreground classes (no "no-object")
-        circle_stats = compute_circle_map(
-            all_predictions,
-            all_targets,
-            num_classes=args.num_classes,
-        )
-        stats.update(circle_stats)
-
     return stats, coco_evaluator
+
+def boxes_to_circles(boxes: torch.Tensor) -> torch.Tensor:
+    """
+    Convert DETR-style boxes [cx, cy, w, h] to circles [cx, cy, r].
+
+    All coordinates are normalized to [0, 1] relative to image width/height.
+
+    Returns:
+        Tensor of shape (..., 3) in [cx, cy, r].
+    """
+    if boxes.numel() == 0:
+        # empty (no predictions)
+        return boxes.new_zeros(*boxes.shape[:-1], 3)
+
+    cx, cy, w, h = boxes.unbind(-1)
+
+    r = 0.5 * torch.min(w, h)
+    return torch.stack((cx, cy, r), dim=-1)
