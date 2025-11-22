@@ -130,9 +130,9 @@ class HungarianMatcher(nn.Module):
         # Final cost matrix
         C = (
             self.cost_class * cost_class
-            + self.cost_center * cost_center
-            + self.cost_radius * cost_radius
-            + self.cost_ciou * cost_ciou
+            + self.cost_center_l1 * cost_center
+            + self.cost_radius_l1 * cost_radius
+            + self.cost_circle_iou * cost_ciou
         )
 
 
@@ -166,8 +166,8 @@ def build_matcher(args):
         cost_class=args.set_cost_class,
         cost_bbox=args.set_cost_bbox,
         cost_giou=args.set_cost_giou,
-        cost_center_l1=args.set_cost_center_l1,
-        cost_radius_l1=args.set_cost_radius_l1,
-        cost_circle_iou=args.set_cost_ciou,
+        cost_center_l1=args.center_loss_coef,
+        cost_radius_l1=args.radius_loss_coef,
+        cost_circle_iou=args.ciou_loss_coef,
         focal_alpha=args.focal_alpha,
         )

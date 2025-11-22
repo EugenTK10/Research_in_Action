@@ -21,7 +21,10 @@ import torch
 import torch.nn as nn
 
 def load_pretrained_circle_safe(model, ckpt_path, device="cpu"):
-    raw = torch.load(ckpt_path, map_location=device)
+    # unwrap if a wrapper with `.model`
+    if not isinstance(model, torch.nn.Module) and hasattr(model, "model") and isinstance(model.model, torch.nn.Module):
+        model = model.model
+    raw = torch.load(ckpt_path, map_location=device, weights_only=False)
     state = raw.get("model", raw)  # support both formats
 
     # 1) Drop known-incompatible head keys (4-d box heads in checkpoint)
@@ -71,10 +74,17 @@ def load_pretrained_circle_safe(model, ckpt_path, device="cpu"):
                     nn.init.zeros_(last.bias)
 
 
-model_wrapper = RFDETRNano(pretrain_weights=None)
-net = model_wrapper.model         # nn.Module
+model_wrapper = RFDETRNano(pretrain_weights=None, bbox_reparam=False, two_stage=False)
 
-ckpt_path = "path/to/rfdetr_nano_pretrained.pth"
+# get the actual nn.Module
+net = model_wrapper.model
+if not isinstance(net, torch.nn.Module) and hasattr(net, "model"):
+    net = net.model  # <-- this is the real LWDETR nn.Module     # nn.Module
+
+#ckpt_path = "path/to/rfdetr_nano_pretrained.pth"
+ckpt_path = Path("/mnt/d/University/Master/Year-1-Semester-2/RIA/Research_in_Action/test/checkpoints/rf-detr-nano.pth")
+
+
 load_pretrained_circle_safe(net, ckpt_path, device="cpu")
 
 # (Optional) warmup: freeze backbone+transformer for a few epochs
@@ -84,6 +94,8 @@ for n, p in net.named_parameters():
 
 # train a short warmup, then unfreeze and fine-tune:
 model_wrapper.train(
+    bbox_reparam=False,
+    two_stage=False,
     pretrain_weights=None,   
     dataset_dir=str(folder_path),
     epochs=1,

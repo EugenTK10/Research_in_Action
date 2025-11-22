@@ -929,6 +929,11 @@ def populate_args(
     bbox_loss_coef=5,
     giou_loss_coef=2,
     focal_alpha=0.25,
+    
+    center_loss_coef=5.0,
+    radius_loss_coef=5.0,
+    ciou_loss_coef=2.0,
+    
     aux_loss=True,
     sum_group_losses=False,
     use_varifocal_loss=False,
@@ -1040,6 +1045,9 @@ def populate_args(
         bbox_loss_coef=bbox_loss_coef,
         giou_loss_coef=giou_loss_coef,
         focal_alpha=focal_alpha,
+        center_loss_coef=center_loss_coef,
+        radius_loss_coef=radius_loss_coef,
+        ciou_loss_coef=ciou_loss_coef,
         aux_loss=aux_loss,
         sum_group_losses=sum_group_losses,
         use_varifocal_loss=use_varifocal_loss,

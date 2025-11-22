@@ -170,7 +170,7 @@ class LWDETR(nn.Module):
                 outputs_coord_delta = self.bbox_embed(hs)
                 outputs_coord_cxcy = outputs_coord_delta[..., :2] * ref_unsigmoid[..., 2:] + ref_unsigmoid[..., :2]
                 outputs_coord_wh = outputs_coord_delta[..., 2:].exp() * ref_unsigmoid[..., 2:]
-                outputs_coord = torch.concat(
+                outputs_coord_boxes = torch.concat(
                     [outputs_coord_cxcy, outputs_coord_wh], dim=-1
                 )
             else:
@@ -187,7 +187,7 @@ class LWDETR(nn.Module):
 
             out = {'pred_logits': outputs_class[-1], 'pred_boxes': outputs_coord_boxes[-1], 'pred_circles': outputs_coord_circles[-1]}
             if self.aux_loss:
-                out['aux_outputs'] = self._set_aux_loss(outputs_class, outputs_coord)
+                out['aux_outputs'] = self._set_aux_loss(outputs_class, outputs_coord_boxes)
 
         if self.two_stage:
             group_detr = self.group_detr if self.training else 1
