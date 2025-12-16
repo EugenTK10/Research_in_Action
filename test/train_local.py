@@ -3,7 +3,7 @@ import sys
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]   # .../root
-PKG_PARENT = REPO_ROOT / "rf-detr"               # .../root/rf-detr
+PKG_PARENT = REPO_ROOT / "rf-detr-not-so-old"               # .../root/rf-detr
 sys.path.insert(0, str(PKG_PARENT))
 
 import rfdetr  # noqa: E402

@@ -481,8 +481,9 @@ class SetCriterion(nn.Module):
         """
         assert 'pred_boxes' in outputs
         idx = self._get_src_permutation_idx(indices)
+        
         src_boxes = outputs['pred_boxes'][idx]
-        src_circles = outputs['pred_circles'][idx]
+        src_circles = boxes_to_circles(src_boxes)  # (cx, cy, r)
 
         tgt_circles = torch.cat(
             [t['circles'][J] for t, (_, J) in zip(targets, indices)],
@@ -895,12 +896,12 @@ def build_criterion_and_postprocessors(args):
     device = torch.device(args.device)
     matcher = build_matcher(args)
     weight_dict = {'loss_ce': args.cls_loss_coef, 
-    #    'loss_bbox': args.bbox_loss_coef,     
-    #    'loss_giou':      args.giou_loss_coef,
+        'loss_bbox': args.bbox_loss_coef,     
+        'loss_giou': args.giou_loss_coef,
         'loss_center_l1': args.center_loss_coef,
         'loss_radius_l1': args.radius_loss_coef,
         'loss_circle_iou': args.ciou_loss_coef}
-    weight_dict['loss_giou'] = args.giou_loss_coef
+    # weight_dict['loss_giou'] = args.giou_loss_coef
     if args.segmentation_head:
         weight_dict['loss_mask_ce'] = args.mask_ce_loss_coef
         weight_dict['loss_mask_dice'] = args.mask_dice_loss_coef

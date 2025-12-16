@@ -27,7 +27,7 @@ import torch.nn.functional as F
 
 from rfdetr.util.box_ops import box_cxcywh_to_xyxy, generalized_box_iou, batch_sigmoid_ce_loss, batch_dice_loss
 from rfdetr.util import circle_ops
-from rfdetr.models.segmentation_head import point_sample
+from rfdetr.models.segmentation_head import point_sample 
 
 
 class HungarianMatcher(nn.Module):
@@ -109,32 +109,19 @@ class HungarianMatcher(nn.Module):
         
         use_circle_costs = (
             "pred_circles" in outputs
-            and "circles" in targets[0]
             and (self.cost_center_l1 != 0 or self.cost_radius_l1 != 0 or self.cost_circle_iou != 0)
         )
 
         if use_circle_costs:
-            # [P, 3] where P = bs * num_queries
-            out_circles = outputs["pred_circles"].flatten(0, 1)
-            # [T, 3] where T = total number of GT across batch
-            tgt_circles = torch.cat([v["circles"] for v in targets])
+            out_circles = outputs["pred_circles"].flatten(0, 1)  # [P, 3]
 
-            # L1 on circle centers (cx, cy)
-            cost_center_l1 = torch.cdist(
-                out_circles[:, :2],  # [P, 2]
-                tgt_circles[:, :2],  # [T, 2]
-                p=1,
-            )  # [P, T]
+            # derive GT circles from GT boxes (same as in loss_circles)
+            tgt_circles = boxes_to_circles(tgt_bbox)             # [T, 3]
 
-            # L1 on radius (r)
-            cost_radius_l1 = torch.cdist(
-                out_circles[:, 2:3],  # [P, 1]
-                tgt_circles[:, 2:3],  # [T, 1]
-                p=1,
-            )  # [P, T]
+            cost_center_l1 = torch.cdist(out_circles[:, :2], tgt_circles[:, :2], p=1)
+            cost_radius_l1 = torch.cdist(out_circles[:, 2:3], tgt_circles[:, 2:3], p=1)
 
-            # Circle IoU cost = 1 - IoU
-            circle_iou_mat, _ = circle_ops.circle_iou(out_circles, tgt_circles)  # [P, T]
+            circle_iou_mat, _ = circle_ops.circle_iou(out_circles, tgt_circles)
             cost_circle_iou = 1.0 - circle_iou_mat
         
         # neg_cost_class = (1 - alpha) * (out_prob ** gamma) * (-(1 - out_prob + 1e-8).log())
@@ -177,11 +164,7 @@ class HungarianMatcher(nn.Module):
             C = C + self.cost_mask_ce * cost_mask_ce + self.cost_mask_dice * cost_mask_dice
             
                 # Final cost matrix (boxes + class + masks)
-        C = (
-            self.cost_bbox * cost_bbox
-            + self.cost_class * cost_class
-            + self.cost_giou * cost_giou
-        )
+        
         if masks_present:
             C = (
                 C
@@ -223,10 +206,6 @@ class HungarianMatcher(nn.Module):
 
 def build_matcher(args):
     
-    cost_center_l1  = getattr(args, "set_cost_center_l1", 0.0)
-    cost_radius_l1  = getattr(args, "set_cost_radius_l1", 0.0)
-    cost_circle_iou = getattr(args, "set_cost_circle_iou", 0.0)
-    
     if args.segmentation_head:
         return HungarianMatcher(
             cost_class=args.set_cost_class,
@@ -249,3 +228,21 @@ def build_matcher(args):
             cost_radius_l1=args.set_cost_radius_l1,
             cost_circle_iou=args.set_cost_circle_iou,
             )
+        
+def boxes_to_circles(boxes: torch.Tensor) -> torch.Tensor:
+    """
+    Convert DETR-style boxes [cx, cy, w, h] to circles [cx, cy, r].
+
+    All coordinates are normalized to [0, 1] relative to image width/height.
+
+    Returns:
+        Tensor of shape (..., 3) in [cx, cy, r].
+    """
+    if boxes.numel() == 0:
+        # empty (no predictions)
+        return boxes.new_zeros(*boxes.shape[:-1], 3)
+
+    cx, cy, w, h = boxes.unbind(-1)
+
+    r = 0.5 * torch.min(w, h)
+    return torch.stack((cx, cy, r), dim=-1)

@@ -1,4 +1,8 @@
 *.pth
+data_final/train/
+data_final/val/
+data_final/test/
+data_final/extra
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
