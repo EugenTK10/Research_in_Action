@@ -485,10 +485,12 @@ class SetCriterion(nn.Module):
         src_boxes = outputs['pred_boxes'][idx]
         src_circles = boxes_to_circles(src_boxes)  # (cx, cy, r)
 
-        tgt_circles = torch.cat(
-            [t['circles'][J] for t, (_, J) in zip(targets, indices)],
+        tgt_boxes = torch.cat(
+            [t['boxes'][J] for t, (_, J) in zip(targets, indices)],
             dim=0
-        )  # (cx, cy, r)
+        ) # [N,4]
+        
+        tgt_circles = boxes_to_circles(tgt_boxes)  # [N,3]
         
         # L1 on center (cx, cy)
         l1_center = F.l1_loss(src_circles[:, :2], tgt_circles[:, :2], reduction='none').sum(-1)

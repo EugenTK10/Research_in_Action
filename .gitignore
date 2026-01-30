@@ -3,6 +3,8 @@ data_final/train/
 data_final/val/
 data_final/test/
 
+venv_rf_detr/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

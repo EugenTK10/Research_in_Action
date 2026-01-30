@@ -1,0 +1,103 @@
+Mon Jan 26 14:54:52 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.82.07              Driver Version: 580.82.07      CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A30                     Off |   00000000:81:00.0 Off |                   On |
+| N/A   40C    P0             78W /  165W |    1606MiB /  24576MiB |     N/A      Default |
+|                                         |                        |              Enabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| MIG devices:                                                                            |
++------------------+----------------------------------+-----------+-----------------------+
+| GPU  GI  CI  MIG |              Shared Memory-Usage |        Vol|        Shared         |
+|      ID  ID  Dev |                Shared BAR1-Usage | SM     Unc| CE ENC  DEC  OFA  JPG |
+|                  |                                  |        ECC|                       |
+|==================+==================================+===========+=======================|
+|  0    4   0   0  |              36MiB /  5952MiB    | 14      0 |  1   0    1    0    0 |
+|                  |               0MiB /  1998MiB    |           |                       |
++------------------+----------------------------------+-----------+-----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+0
+rfdetr loaded from: /vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/__init__.py
+/home/20244820/datasets
+Using a different number of positional encodings than DINOv2, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+Using patch size 16 instead of 14, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+Loading pretrain weights
+TensorBoard logging initialized. To monitor logs, use 'tensorboard --logdir output/rfdetr_train_2' and open http://localhost:6006/ in browser.
+| distributed init (rank 0): env://
+UserWarning: No device id is provided via `init_process_group` or `barrier `. Using the current device set by the user. 
+[rank0]:[W126 14:55:19.318897314 ProcessGroupNCCL.cpp:4718] [PG ID 0 PG GUID 0 Rank 0]  using GPU 0 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+git:
+  sha: e7c3474623ddc4cb55562bd00942ab34b153fd84, status: has uncommited changes, branch: cleaned_branch
+
+Namespace(num_classes=1, grad_accum_steps=4, amp=True, lr=0.0001, lr_encoder=0.00015, batch_size=4, weight_decay=0.0001, epochs=2, lr_drop=100, clip_max_norm=0.1, lr_vit_layer_decay=0.8, lr_component_decay=0.7, do_benchmark=False, dropout=0, drop_path=0.0, drop_mode='standard', drop_schedule='constant', cutoff_epoch=0, pretrained_encoder=None, pretrain_weights='rf-detr-nano.pth', pretrain_exclude_keys=None, pretrain_keys_modify_to_load=None, pretrained_distiller=None, encoder='dinov2_windowed_small', vit_encoder_num_layers=12, window_block_indexes=None, position_embedding='sine', out_feature_indexes=[3, 6, 9, 12], freeze_encoder=False, layer_norm=True, rms_norm=False, backbone_lora=False, force_no_pretrain=False, dec_layers=2, dim_feedforward=2048, hidden_dim=256, sa_nheads=8, ca_nheads=16, num_queries=300, group_detr=13, two_stage=True, projector_scale=['P4'], lite_refpoint_refine=True, num_select=300, dec_n_points=2, decoder_norm='LN', bbox_reparam=True, freeze_batch_norm=False, set_cost_class=2, set_cost_bbox=5, set_cost_giou=2, cls_loss_coef=1.0, bbox_loss_coef=5, giou_loss_coef=2, focal_alpha=0.25, aux_loss=True, sum_group_losses=False, use_varifocal_loss=False, use_position_supervised_loss=False, ia_bce_loss=True, dataset_file='roboflow', coco_path=None, dataset_dir='/home/20244820/datasets', square_resize_div_64=True, output_dir='output/rfdetr_train_2', dont_save_weights=False, checkpoint_interval=10, seed=42, resume='', start_epoch=0, eval=False, use_ema=True, ema_decay=0.993, ema_tau=100, num_workers=4, device='cuda', world_size=1, dist_url='env://', sync_bn=False, fp16_eval=False, encoder_only=False, backbone_only=False, resolution=640, use_cls_token=False, multi_scale=False, expanded_scales=True, do_random_resize_via_padding=False, warmup_epochs=0.0, lr_scheduler='step', lr_min_factor=0.0, early_stopping=False, early_stopping_patience=10, early_stopping_min_delta=0.001, early_stopping_use_ema=False, gradient_checkpointing=False, patch_size=16, num_windows=2, positional_encoding_size=24, mask_downsample_ratio=4, tensorboard=True, wandb=False, project=None, run=None, class_names=['broccoli'], run_test=True, segmentation_head=False, rank=0, gpu=0, distributed=True, dist_backend='nccl')
+number of params: 30143478
+loading annotations into memory...
+Done (t=0.03s)
+creating index...
+index created!
+loading annotations into memory...
+Done (t=0.01s)
+creating index...
+index created!
+loading annotations into memory...
+Done (t=0.01s)
+creating index...
+index created!
+Get benchmark
+Start training
+Grad accum steps:  4
+Total batch size:  16
+LENGTH OF DATA LOADER: 114
+UserWarning: torch.meshgrid: in an upcoming release, it will be required to pass the indexing argument. (Triggered internally at /pytorch/aten/src/ATen/native/TensorShape.cpp:4314.)
+Epoch: [0]  [  0/114]  eta: 0:07:10  lr: 0.000100  class_error: 0.00  loss: 5.4557 (5.4557)  loss_ce: 1.0946 (1.0946)  loss_bbox: 0.3535 (0.3535)  loss_giou: 0.3300 (0.3300)  loss_ce_0: 1.0711 (1.0711)  loss_bbox_0: 0.3310 (0.3310)  loss_giou_0: 0.3203 (0.3203)  loss_ce_enc: 1.0933 (1.0933)  loss_bbox_enc: 0.3975 (0.3975)  loss_giou_enc: 0.4644 (0.4644)  loss_ce_unscaled: 1.0946 (1.0946)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0707 (0.0707)  loss_giou_unscaled: 0.1650 (0.1650)  cardinality_error_unscaled: 1.0000 (1.0000)  loss_ce_0_unscaled: 1.0711 (1.0711)  loss_bbox_0_unscaled: 0.0662 (0.0662)  loss_giou_0_unscaled: 0.1602 (0.1602)  cardinality_error_0_unscaled: 1.0000 (1.0000)  loss_ce_enc_unscaled: 1.0933 (1.0933)  loss_bbox_enc_unscaled: 0.0795 (0.0795)  loss_giou_enc_unscaled: 0.2322 (0.2322)  cardinality_error_enc_unscaled: 1.0000 (1.0000)  time: 3.7732  data: 1.5144  max mem: 3093
+Epoch: [0]  [ 10/114]  eta: 0:02:55  lr: 0.000100  class_error: 0.00  loss: 6.0321 (6.0667)  loss_ce: 1.0811 (1.0608)  loss_bbox: 0.3432 (0.3498)  loss_giou: 0.5718 (0.6025)  loss_ce_0: 1.0395 (1.0273)  loss_bbox_0: 0.3464 (0.3587)  loss_giou_0: 0.5870 (0.6260)  loss_ce_enc: 1.0608 (1.0393)  loss_bbox_enc: 0.3568 (0.3619)  loss_giou_enc: 0.5892 (0.6403)  loss_ce_unscaled: 1.0811 (1.0608)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0686 (0.0700)  loss_giou_unscaled: 0.2859 (0.3013)  cardinality_error_unscaled: 1.2500 (1.2955)  loss_ce_0_unscaled: 1.0395 (1.0273)  loss_bbox_0_unscaled: 0.0693 (0.0717)  loss_giou_0_unscaled: 0.2935 (0.3130)  cardinality_error_0_unscaled: 1.2500 (1.2955)  loss_ce_enc_unscaled: 1.0608 (1.0393)  loss_bbox_enc_unscaled: 0.0714 (0.0724)  loss_giou_enc_unscaled: 0.2946 (0.3202)  cardinality_error_enc_unscaled: 1.2500 (1.2955)  time: 1.6870  data: 0.1508  max mem: 3325
+Epoch: [0]  [ 20/114]  eta: 0:02:28  lr: 0.000100  class_error: 0.00  loss: 5.9538 (6.0167)  loss_ce: 1.0811 (1.0639)  loss_bbox: 0.3176 (0.3283)  loss_giou: 0.5540 (0.5831)  loss_ce_0: 1.0395 (1.0444)  loss_bbox_0: 0.3435 (0.3542)  loss_giou_0: 0.5870 (0.6196)  loss_ce_enc: 1.0726 (1.0762)  loss_bbox_enc: 0.3405 (0.3361)  loss_giou_enc: 0.5872 (0.6110)  loss_ce_unscaled: 1.0811 (1.0639)  class_error_unscaled: 0.0000 (-0.0000)  loss_bbox_unscaled: 0.0635 (0.0657)  loss_giou_unscaled: 0.2770 (0.2915)  cardinality_error_unscaled: 1.2500 (1.3214)  loss_ce_0_unscaled: 1.0395 (1.0444)  loss_bbox_0_unscaled: 0.0687 (0.0708)  loss_giou_0_unscaled: 0.2935 (0.3098)  cardinality_error_0_unscaled: 1.2500 (1.3214)  loss_ce_enc_unscaled: 1.0726 (1.0762)  loss_bbox_enc_unscaled: 0.0681 (0.0672)  loss_giou_enc_unscaled: 0.2936 (0.3055)  cardinality_error_enc_unscaled: 1.2500 (1.3214)  time: 1.4678  data: 0.0175  max mem: 3325
+Epoch: [0]  [ 30/114]  eta: 0:02:09  lr: 0.000100  class_error: 0.00  loss: 5.8640 (5.8920)  loss_ce: 1.0346 (1.0477)  loss_bbox: 0.2822 (0.3177)  loss_giou: 0.4886 (0.5568)  loss_ce_0: 0.9893 (1.0173)  loss_bbox_0: 0.3152 (0.3457)  loss_giou_0: 0.5388 (0.5930)  loss_ce_enc: 1.1252 (1.0906)  loss_bbox_enc: 0.3027 (0.3315)  loss_giou_enc: 0.5309 (0.5917)  loss_ce_unscaled: 1.0346 (1.0477)  class_error_unscaled: 0.0000 (-0.0000)  loss_bbox_unscaled: 0.0564 (0.0635)  loss_giou_unscaled: 0.2443 (0.2784)  cardinality_error_unscaled: 1.2500 (1.3226)  loss_ce_0_unscaled: 0.9893 (1.0173)  loss_bbox_0_unscaled: 0.0630 (0.0691)  loss_giou_0_unscaled: 0.2694 (0.2965)  cardinality_error_0_unscaled: 1.2500 (1.3226)  loss_ce_enc_unscaled: 1.1252 (1.0906)  loss_bbox_enc_unscaled: 0.0605 (0.0663)  loss_giou_enc_unscaled: 0.2655 (0.2958)  cardinality_error_enc_unscaled: 1.2500 (1.3226)  time: 1.4643  data: 0.0206  max mem: 3325
+Epoch: [0]  [ 40/114]  eta: 0:01:52  lr: 0.000100  class_error: -0.00  loss: 5.8746 (5.8025)  loss_ce: 0.9451 (1.0054)  loss_bbox: 0.3049 (0.3198)  loss_giou: 0.5600 (0.5618)  loss_ce_0: 0.9350 (0.9791)  loss_bbox_0: 0.3247 (0.3452)  loss_giou_0: 0.6000 (0.5975)  loss_ce_enc: 1.0647 (1.0697)  loss_bbox_enc: 0.3300 (0.3302)  loss_giou_enc: 0.5770 (0.5938)  loss_ce_unscaled: 0.9451 (1.0054)  class_error_unscaled: 0.0000 (-0.0000)  loss_bbox_unscaled: 0.0610 (0.0640)  loss_giou_unscaled: 0.2800 (0.2809)  cardinality_error_unscaled: 1.2500 (1.3232)  loss_ce_0_unscaled: 0.9350 (0.9791)  loss_bbox_0_unscaled: 0.0649 (0.0690)  loss_giou_0_unscaled: 0.3000 (0.2987)  cardinality_error_0_unscaled: 1.2500 (1.3232)  loss_ce_enc_unscaled: 1.0647 (1.0697)  loss_bbox_enc_unscaled: 0.0660 (0.0660)  loss_giou_enc_unscaled: 0.2885 (0.2969)  cardinality_error_enc_unscaled: 1.2500 (1.3232)  time: 1.4647  data: 0.0206  max mem: 3325
+Epoch: [0]  [ 50/114]  eta: 0:01:36  lr: 0.000100  class_error: 0.00  loss: 5.2073 (5.5583)  loss_ce: 0.7277 (0.9379)  loss_bbox: 0.2904 (0.3065)  loss_giou: 0.5759 (0.5484)  loss_ce_0: 0.7641 (0.9320)  loss_bbox_0: 0.3030 (0.3270)  loss_giou_0: 0.6000 (0.5785)  loss_ce_enc: 0.9352 (1.0346)  loss_bbox_enc: 0.2979 (0.3156)  loss_giou_enc: 0.5971 (0.5780)  loss_ce_unscaled: 0.7277 (0.9379)  class_error_unscaled: 0.0000 (-0.0000)  loss_bbox_unscaled: 0.0581 (0.0613)  loss_giou_unscaled: 0.2880 (0.2742)  cardinality_error_unscaled: 1.2500 (1.3235)  loss_ce_0_unscaled: 0.7641 (0.9320)  loss_bbox_0_unscaled: 0.0606 (0.0654)  loss_giou_0_unscaled: 0.3000 (0.2892)  cardinality_error_0_unscaled: 1.2500 (1.3235)  loss_ce_enc_unscaled: 0.9352 (1.0346)  loss_bbox_enc_unscaled: 0.0596 (0.0631)  loss_giou_enc_unscaled: 0.2986 (0.2890)  cardinality_error_enc_unscaled: 1.2500 (1.3235)  time: 1.4461  data: 0.0206  max mem: 3325
+Epoch: [0]  [ 60/114]  eta: 0:01:20  lr: 0.000100  class_error: 0.00  loss: 4.5671 (5.3572)  loss_ce: 0.5950 (0.8799)  loss_bbox: 0.2319 (0.3001)  loss_giou: 0.4442 (0.5330)  loss_ce_0: 0.7178 (0.8908)  loss_bbox_0: 0.2539 (0.3183)  loss_giou_0: 0.4467 (0.5598)  loss_ce_enc: 0.8508 (0.9970)  loss_bbox_enc: 0.2736 (0.3132)  loss_giou_enc: 0.4563 (0.5652)  loss_ce_unscaled: 0.5950 (0.8799)  class_error_unscaled: 0.0000 (-0.0000)  loss_bbox_unscaled: 0.0464 (0.0600)  loss_giou_unscaled: 0.2221 (0.2665)  cardinality_error_unscaled: 1.2500 (1.3238)  loss_ce_0_unscaled: 0.7178 (0.8908)  loss_bbox_0_unscaled: 0.0508 (0.0637)  loss_giou_0_unscaled: 0.2233 (0.2799)  cardinality_error_0_unscaled: 1.2500 (1.3238)  loss_ce_enc_unscaled: 0.8508 (0.9970)  loss_bbox_enc_unscaled: 0.0547 (0.0626)  loss_giou_enc_unscaled: 0.2282 (0.2826)  cardinality_error_enc_unscaled: 1.2500 (1.3238)  time: 1.4384  data: 0.0205  max mem: 3325
+Epoch: [0]  [ 70/114]  eta: 0:01:05  lr: 0.000100  class_error: 0.00  loss: 3.9425 (5.1291)  loss_ce: 0.5667 (0.8293)  loss_bbox: 0.2173 (0.2897)  loss_giou: 0.3936 (0.5126)  loss_ce_0: 0.6467 (0.8521)  loss_bbox_0: 0.1984 (0.3055)  loss_giou_0: 0.3987 (0.5361)  loss_ce_enc: 0.7317 (0.9549)  loss_bbox_enc: 0.2312 (0.3038)  loss_giou_enc: 0.4443 (0.5450)  loss_ce_unscaled: 0.5667 (0.8293)  class_error_unscaled: 0.0000 (-0.0000)  loss_bbox_unscaled: 0.0435 (0.0579)  loss_giou_unscaled: 0.1968 (0.2563)  cardinality_error_unscaled: 1.2500 (1.3239)  loss_ce_0_unscaled: 0.6467 (0.8521)  loss_bbox_0_unscaled: 0.0397 (0.0611)  loss_giou_0_unscaled: 0.1994 (0.2681)  cardinality_error_0_unscaled: 1.2500 (1.3239)  loss_ce_enc_unscaled: 0.7317 (0.9549)  loss_bbox_enc_unscaled: 0.0462 (0.0608)  loss_giou_enc_unscaled: 0.2221 (0.2725)  cardinality_error_enc_unscaled: 1.2500 (1.3239)  time: 1.4648  data: 0.0205  max mem: 3325
+Epoch: [0]  [ 80/114]  eta: 0:00:50  lr: 0.000100  class_error: 0.00  loss: 3.4242 (4.9830)  loss_ce: 0.5079 (0.7909)  loss_bbox: 0.2025 (0.2894)  loss_giou: 0.3662 (0.5034)  loss_ce_0: 0.6028 (0.8200)  loss_bbox_0: 0.2081 (0.3022)  loss_giou_0: 0.3753 (0.5228)  loss_ce_enc: 0.6664 (0.9156)  loss_bbox_enc: 0.2312 (0.3037)  loss_giou_enc: 0.3901 (0.5349)  loss_ce_unscaled: 0.5079 (0.7909)  class_error_unscaled: 0.0000 (-0.0000)  loss_bbox_unscaled: 0.0405 (0.0579)  loss_giou_unscaled: 0.1831 (0.2517)  cardinality_error_unscaled: 1.2500 (1.3272)  loss_ce_0_unscaled: 0.6028 (0.8200)  loss_bbox_0_unscaled: 0.0416 (0.0604)  loss_giou_0_unscaled: 0.1876 (0.2614)  cardinality_error_0_unscaled: 1.2500 (1.3272)  loss_ce_enc_unscaled: 0.6664 (0.9156)  loss_bbox_enc_unscaled: 0.0462 (0.0607)  loss_giou_enc_unscaled: 0.1951 (0.2674)  cardinality_error_enc_unscaled: 1.2500 (1.3272)  time: 1.4497  data: 0.0206  max mem: 3325
+Epoch: [0]  [ 90/114]  eta: 0:00:35  lr: 0.000100  class_error: 0.00  loss: 3.8047 (4.8532)  loss_ce: 0.4994 (0.7602)  loss_bbox: 0.2426 (0.2854)  loss_giou: 0.4213 (0.4945)  loss_ce_0: 0.5860 (0.7945)  loss_bbox_0: 0.2416 (0.2975)  loss_giou_0: 0.3855 (0.5126)  loss_ce_enc: 0.5657 (0.8793)  loss_bbox_enc: 0.2469 (0.3013)  loss_giou_enc: 0.4120 (0.5278)  loss_ce_unscaled: 0.4994 (0.7602)  class_error_unscaled: 0.0000 (-0.0000)  loss_bbox_unscaled: 0.0485 (0.0571)  loss_giou_unscaled: 0.2106 (0.2473)  cardinality_error_unscaled: 1.5000 (1.3407)  loss_ce_0_unscaled: 0.5860 (0.7945)  loss_bbox_0_unscaled: 0.0483 (0.0595)  loss_giou_0_unscaled: 0.1927 (0.2563)  cardinality_error_0_unscaled: 1.5000 (1.3407)  loss_ce_enc_unscaled: 0.5657 (0.8793)  loss_bbox_enc_unscaled: 0.0494 (0.0603)  loss_giou_enc_unscaled: 0.2060 (0.2639)  cardinality_error_enc_unscaled: 1.5000 (1.3407)  time: 1.4369  data: 0.0206  max mem: 3325
+slurmstepd-tue-gpua001: error: *** JOB 4711406 ON tue-gpua001 CANCELLED AT 2026-01-26T14:57:42 ***
+
+
+==============
+JOB STATISTICS
+==============
+
+JobID             State     AveRSS     MaxRSS 
+------------ ---------- ---------- ---------- 
+4711406      CANCELLED+                       
+4711406.bat+  CANCELLED   2357860K   2357860K 
+4711406.ext+  COMPLETED          0          0 
+
+Job ID: 4711406
+Cluster: umbrella
+User/Group: 20244820/umbrella
+State: CANCELLED (exit code 0)
+Nodes: 1
+Cores per node: 4
+CPU Utilized: 00:04:35
+CPU Efficiency: 38.84% of 00:11:48 core-walltime
+Job Wall-clock time: 00:02:57
+Memory Utilized: 2.25 GB
+Memory Efficiency: 28.11% of 8.00 GB
+
+If "OOM Killed" appears in the job output, or if any job step state
+is "OUT_OF_MEMORY", you may have requested too little memory. Please
+see https://supercomputing.tue.nl/documentation/kb/slurm/6/ for more
+information.

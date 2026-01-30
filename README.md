@@ -2,5 +2,11 @@
 
 - solve the export of the model for circles
 
-I tried to copy from the old dataset 1613 images and 963 have the same name
-I tried to copy from the old dataset 3226 images and 1349 have the same name (images)
+# Solve the distributed learning thing
+
+export MASTER_ADDR=127.0.0.1
+export MASTER_PORT=29500
+export WORLD_SIZE=1
+export RANK=0
+export LOCAL_RANK=0
+

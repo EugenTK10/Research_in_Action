@@ -108,6 +108,7 @@ class ConvertCoco(object):
         keep = (boxes[:, 3] > boxes[:, 1]) & (boxes[:, 2] > boxes[:, 0])
         boxes = boxes[keep]
         classes = classes[keep]
+        #classes = classes - classes.min()
         
         # Circles
         #x1, y1, x2, y2 = boxes.unbind(-1)

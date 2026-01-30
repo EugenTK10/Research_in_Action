@@ -165,12 +165,6 @@ class HungarianMatcher(nn.Module):
             
                 # Final cost matrix (boxes + class + masks)
         
-        if masks_present:
-            C = (
-                C
-                + self.cost_mask_ce * cost_mask_ce
-                + self.cost_mask_dice * cost_mask_dice
-            )
 
         # Add circle-based terms if available
         if use_circle_costs:

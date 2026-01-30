@@ -1,0 +1,35 @@
+#!/bin/bash
+#SBATCH --job-name=train_modified_model_medium_current_commit
+#SBATCH --output=run_output/modified_model_medium_%j.txt
+#SBATCH --partition=tue.gpu2.q
+#SBATCH --time=00:10:00
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=16G
+#SBATCH --gpus=1
+
+set -euo pipefail
+
+module purge
+module load Python/3.10.4-GCCcore-11.3.0
+module load CUDA/11.8.0
+source $HOME/ondemand/Research_in_Action/venv_rf_detr/bin/activate
+
+nvidia-smi
+echo $CUDA_VISIBLE_DEVICES
+
+# 3) Ensure dataset path is correct on the compute node
+export RFDETR_DATASET_DIR="$HOME/datasets"
+
+# 4) Seed (picked up by the Python script)
+export SEED=42
+
+# 5) Run
+export MASTER_ADDR=$(hostname)
+export MASTER_PORT=$((29500 + (${SLURM_JOB_ID} % 1000)))
+export WORLD_SIZE=$SLURM_NTASKS
+export RANK=$SLURM_PROCID
+export LOCAL_RANK=$SLURM_LOCALID
+
+python -u $HOME/ondemand/Research_in_Action/running_training_scripts/train_rf_detr_modified_current_commit_model.py
