@@ -12,17 +12,13 @@ module load CUDA/11.8.0
 #rm -rf venv_rf_detr
 
 # Create + activate venv
-python -m venv venv_rf_detr
-source venv_rf_detr/bin/activate
+python -m venv venv_rf_detr_1
+source venv_rf_detr_1/bin/activate
 
 # Make absolutely sure we're using the venv python/pip
 python -V
 which python
 python -m pip install --upgrade pip setuptools wheel
-
-# (Optional but recommended on HPC) avoid pip caching into $HOME
-#export PIP_CACHE_DIR="${TMPDIR:-/tmp}/pip-cache"
-#mkdir -p "$PIP_CACHE_DIR"
 
 # Install PyTorch CUDA 11.8 wheels
 python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118

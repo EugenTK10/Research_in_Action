@@ -7,20 +7,17 @@ import numpy as np
 import torch
 
 REPO_ROOT = Path(__file__).resolve().parents[1]   # .../root
-PKG_PARENT = REPO_ROOT / "rf-detr-not-so-old"               # .../root/rf-detr
+PKG_PARENT = REPO_ROOT / "rf-detr-not-so-old"         
 sys.path.insert(0, str(PKG_PARENT))
 
 import rfdetr 
 from rfdetr import RFDETRMedium
 
-print("rfdetr __file__:", getattr(rfdetr, "__file__", None))  # should be .../root/rf-detr/rfdetr/__init__.py
+print("rfdetr __file__:", getattr(rfdetr, "__file__", None))  
 
-DATASET_DIR = Path.home() / "datasets"   # <-- change this
+DATASET_DIR = Path.home() / "datasets" 
 print(DATASET_DIR)
 OUTPUT_DIR = REPO_ROOT / "output" / "rf_detr_medium_modified_last"
-
-# Option B: allow overriding from Slurm env var
-#DATASET_DIR = Path(os.environ.get("RFDETR_DATASET_DIR", str(DATASET_DIR)))
 
 def seed_everything(seed: int = 42, deterministic: bool = False) -> None:
     # Basic seeds
@@ -34,8 +31,8 @@ def seed_everything(seed: int = 42, deterministic: bool = False) -> None:
     if deterministic:
         # cuDNN / torch determinism
         torch.backends.cudnn.deterministic = True
-        #torch.backends.cudnn.benchmark = False
-        #torch.use_deterministic_algorithms(True)
+        torch.backends.cudnn.benchmark = False
+        torch.use_deterministic_algorithms(True) # Raises error when enable
 
         # Helps determinism on some CUDA matmul kernels
         os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"

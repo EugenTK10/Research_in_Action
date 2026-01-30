@@ -1,4 +1,4 @@
- from pathlib import Path
+from pathlib import Path
 import sys
 import os
 import random
@@ -27,8 +27,8 @@ def seed_everything(seed: int = 42, deterministic: bool = False) -> None:
     if deterministic:
         # cuDNN / torch determinism
         torch.backends.cudnn.deterministic = True
-        #torch.backends.cudnn.benchmark = False
-        #torch.use_deterministic_algorithms(True)
+        torch.backends.cudnn.benchmark = False
+        torch.use_deterministic_algorithms(True) # Raises error when enable
 
         # Helps determinism on some CUDA matmul kernels
         os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"

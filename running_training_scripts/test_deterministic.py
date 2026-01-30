@@ -27,8 +27,8 @@ def seed_everything(seed: int = 42, deterministic: bool = False) -> None:
     if deterministic:
         # cuDNN / torch determinism
         torch.backends.cudnn.deterministic = True
-        #torch.backends.cudnn.benchmark = False
-        #torch.use_deterministic_algorithms(True)
+        torch.backends.cudnn.benchmark = False
+        torch.use_deterministic_algorithms(True)
 
         # Helps determinism on some CUDA matmul kernels
         os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
@@ -58,7 +58,7 @@ def main():
         sync_bn=False,
         num_workers=4,
         multi_scale=False,   
-        run_test=True,      # run eval at end if supported
+        run_test=True,      
     )
 
     print("done")

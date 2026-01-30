@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=train_modified_model_medium_current_commit
 #SBATCH --output=run_output/modified_model_medium_%j.txt
-#SBATCH --partition=tue.gpu2.q
+#SBATCH --partition=tue.gpu.q
 #SBATCH --time=00:10:00
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -19,13 +19,10 @@ source $HOME/ondemand/Research_in_Action/venv_rf_detr/bin/activate
 nvidia-smi
 echo $CUDA_VISIBLE_DEVICES
 
-# 3) Ensure dataset path is correct on the compute node
+# 1) Ensure dataset path is correct on the compute node
 export RFDETR_DATASET_DIR="$HOME/datasets"
 
-# 4) Seed (picked up by the Python script)
-export SEED=42
-
-# 5) Run
+# 2) Setting to deal with DDP on the cluster + when using a single GPU
 export MASTER_ADDR=$(hostname)
 export MASTER_PORT=$((29500 + (${SLURM_JOB_ID} % 1000)))
 export WORLD_SIZE=$SLURM_NTASKS

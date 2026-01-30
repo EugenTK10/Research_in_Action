@@ -1,12 +1,14 @@
-# detect_image.py
 from pathlib import Path
 import numpy as np
 from PIL import Image
 import supervision as sv
 
-# pick a size: RFDETRNano, RFDETRSmall, RFDETRMedium, RFDETRLarge
 from rfdetr import RFDETRNano
 from rfdetr.util.coco_classes import COCO_CLASSES
+
+"""
+Script to run inference on some examples at the start of the project
+"""
 
 abs_path = Path(__file__).parent.parent.resolve()
 
@@ -32,7 +34,3 @@ else:
     annotated.save(IMG_OUT)
 
 print(f"saved → {Path(IMG_OUT).resolve()}")
-
-#import supervision as sv
-#annot = sv.CircleAnnotator(radius=18, thickness=2)
-#frame = annot.annotate(scene=frame, detections=dets)
