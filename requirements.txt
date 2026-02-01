@@ -1,0 +1,4 @@
+# RF-DETR training package (PyPI)
+rfdetr[metrics]==1.4.0
+transformers<5
+numpy

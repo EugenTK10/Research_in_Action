@@ -1,0 +1,68 @@
+Mon Jan 26 23:31:51 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.82.07              Driver Version: 580.82.07      CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A30                     Off |   00000000:81:00.0 Off |                   On |
+| N/A   40C    P0             76W /  165W |    1606MiB /  24576MiB |     N/A      Default |
+|                                         |                        |              Enabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| MIG devices:                                                                            |
++------------------+----------------------------------+-----------+-----------------------+
+| GPU  GI  CI  MIG |              Shared Memory-Usage |        Vol|        Shared         |
+|      ID  ID  Dev |                Shared BAR1-Usage | SM     Unc| CE ENC  DEC  OFA  JPG |
+|                  |                                  |        ECC|                       |
+|==================+==================================+===========+=======================|
+|  0    4   0   0  |              36MiB /  5952MiB    | 14      0 |  1   0    1    0    0 |
+|                  |               0MiB /  1998MiB    |           |                       |
++------------------+----------------------------------+-----------+-----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+0
+rfdetr loaded from: /vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/__init__.py
+/home/20244820/datasets
+Traceback (most recent call last):
+  File "/home/20244820/ondemand/Research_in_Action/running_training_scripts/train_rfdetr_base_model.py", line 68, in <module>
+    main()
+  File "/home/20244820/ondemand/Research_in_Action/running_training_scripts/train_rfdetr_base_model.py", line 45, in main
+    model = RFDETRMedium()
+NameError: name 'RFDETRMedium' is not defined
+
+
+==============
+JOB STATISTICS
+==============
+
+JobID             State     AveRSS     MaxRSS 
+------------ ---------- ---------- ---------- 
+4712086          FAILED                       
+4712086.bat+     FAILED    340336K    340336K 
+4712086.ext+  COMPLETED          0          0 
+
+Job ID: 4712086
+Cluster: umbrella
+User/Group: 20244820/umbrella
+State: FAILED (exit code 1)
+Nodes: 1
+Cores per node: 8
+CPU Utilized: 00:00:09
+CPU Efficiency: 2.68% of 00:05:36 core-walltime
+Job Wall-clock time: 00:00:42
+Memory Utilized: 332.36 MB
+Memory Efficiency: 2.03% of 16.00 GB
+
+If "OOM Killed" appears in the job output, or if any job step state
+is "OUT_OF_MEMORY", you may have requested too little memory. Please
+see https://supercomputing.tue.nl/documentation/kb/slurm/6/ for more
+information.

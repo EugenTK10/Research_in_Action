@@ -1,0 +1,202 @@
+Mon Jan 26 16:15:55 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.65.06              Driver Version: 580.65.06      CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA L4                      Off |   00000000:41:00.0 Off |                    0 |
+| N/A   34C    P8             16W /   72W |       0MiB /  23034MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+0
+rfdetr loaded from: /vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/__init__.py
+/home/20244820/datasets
+Using a different number of positional encodings than DINOv2, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+Using patch size 16 instead of 14, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+Loading pretrain weights
+TensorBoard logging initialized. To monitor logs, use 'tensorboard --logdir output/rfdetr_train_1' and open http://localhost:6006/ in browser.
+| distributed init (rank 0): env://
+UserWarning: No device id is provided via `init_process_group` or `barrier `. Using the current device set by the user. 
+[rank0]:[W126 16:16:18.090521579 ProcessGroupNCCL.cpp:4718] [PG ID 0 PG GUID 0 Rank 0]  using GPU 0 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+git:
+  sha: e7c3474623ddc4cb55562bd00942ab34b153fd84, status: has uncommited changes, branch: cleaned_branch
+
+Namespace(num_classes=1, grad_accum_steps=4, amp=True, lr=0.0001, lr_encoder=0.00015, batch_size=16, weight_decay=0.0001, epochs=30, lr_drop=100, clip_max_norm=0.1, lr_vit_layer_decay=0.8, lr_component_decay=0.7, do_benchmark=False, dropout=0, drop_path=0.0, drop_mode='standard', drop_schedule='constant', cutoff_epoch=0, pretrained_encoder=None, pretrain_weights='rf-detr-small.pth', pretrain_exclude_keys=None, pretrain_keys_modify_to_load=None, pretrained_distiller=None, encoder='dinov2_windowed_small', vit_encoder_num_layers=12, window_block_indexes=None, position_embedding='sine', out_feature_indexes=[3, 6, 9, 12], freeze_encoder=False, layer_norm=True, rms_norm=False, backbone_lora=False, force_no_pretrain=False, dec_layers=3, dim_feedforward=2048, hidden_dim=256, sa_nheads=8, ca_nheads=16, num_queries=300, group_detr=13, two_stage=True, projector_scale=['P4'], lite_refpoint_refine=True, num_select=300, dec_n_points=2, decoder_norm='LN', bbox_reparam=True, freeze_batch_norm=False, set_cost_class=2, set_cost_bbox=5, set_cost_giou=2, cls_loss_coef=1.0, bbox_loss_coef=5, giou_loss_coef=2, focal_alpha=0.25, aux_loss=True, sum_group_losses=False, use_varifocal_loss=False, use_position_supervised_loss=False, ia_bce_loss=True, dataset_file='roboflow', coco_path=None, dataset_dir='/home/20244820/datasets', square_resize_div_64=True, output_dir='output/rfdetr_train_1', dont_save_weights=False, checkpoint_interval=10, seed=42, resume='', start_epoch=0, eval=False, use_ema=True, ema_decay=0.993, ema_tau=100, num_workers=8, device='cuda', world_size=1, dist_url='env://', sync_bn=False, fp16_eval=True, encoder_only=False, backbone_only=False, resolution=640, use_cls_token=False, multi_scale=False, expanded_scales=True, do_random_resize_via_padding=False, warmup_epochs=0.0, lr_scheduler='step', lr_min_factor=0.0, early_stopping=False, early_stopping_patience=10, early_stopping_min_delta=0.001, early_stopping_use_ema=False, gradient_checkpointing=False, patch_size=16, num_windows=2, positional_encoding_size=32, mask_downsample_ratio=4, tensorboard=True, wandb=False, project=None, run=None, class_names=['broccoli'], run_test=True, segmentation_head=False, rank=0, gpu=0, distributed=True, dist_backend='nccl')
+number of params: 31787350
+loading annotations into memory...
+Done (t=0.03s)
+creating index...
+index created!
+loading annotations into memory...
+Done (t=0.01s)
+creating index...
+index created!
+loading annotations into memory...
+Done (t=0.01s)
+creating index...
+index created!
+Get benchmark
+Start training
+Grad accum steps:  4
+Total batch size:  64
+LENGTH OF DATA LOADER: 28
+UserWarning: torch.meshgrid: in an upcoming release, it will be required to pass the indexing argument. (Triggered internally at /pytorch/aten/src/ATen/native/TensorShape.cpp:4314.)
+Epoch: [0]  [ 0/28]  eta: 0:05:02  lr: 0.000100  class_error: 0.00  loss: 8.1045 (8.1045)  loss_ce: 0.9445 (0.9445)  loss_bbox: 0.4142 (0.4142)  loss_giou: 0.6352 (0.6352)  loss_ce_0: 0.9279 (0.9279)  loss_bbox_0: 0.4373 (0.4373)  loss_giou_0: 0.6514 (0.6514)  loss_ce_1: 0.9548 (0.9548)  loss_bbox_1: 0.4315 (0.4315)  loss_giou_1: 0.6216 (0.6216)  loss_ce_enc: 0.9992 (0.9992)  loss_bbox_enc: 0.4200 (0.4200)  loss_giou_enc: 0.6669 (0.6669)  loss_ce_unscaled: 0.9445 (0.9445)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0828 (0.0828)  loss_giou_unscaled: 0.3176 (0.3176)  cardinality_error_unscaled: 1.3750 (1.3750)  loss_ce_0_unscaled: 0.9279 (0.9279)  loss_bbox_0_unscaled: 0.0875 (0.0875)  loss_giou_0_unscaled: 0.3257 (0.3257)  cardinality_error_0_unscaled: 1.3750 (1.3750)  loss_ce_1_unscaled: 0.9548 (0.9548)  loss_bbox_1_unscaled: 0.0863 (0.0863)  loss_giou_1_unscaled: 0.3108 (0.3108)  cardinality_error_1_unscaled: 1.3750 (1.3750)  loss_ce_enc_unscaled: 0.9992 (0.9992)  loss_bbox_enc_unscaled: 0.0840 (0.0840)  loss_giou_enc_unscaled: 0.3335 (0.3335)  cardinality_error_enc_unscaled: 1.3750 (1.3750)  time: 10.7929  data: 4.8061  max mem: 11863
+Epoch: [0]  [10/28]  eta: 0:01:10  lr: 0.000100  class_error: 0.00  loss: 8.1282 (8.0890)  loss_ce: 1.0925 (1.0584)  loss_bbox: 0.3330 (0.3393)  loss_giou: 0.6095 (0.6078)  loss_ce_0: 1.0582 (1.0232)  loss_bbox_0: 0.3768 (0.3769)  loss_giou_0: 0.6418 (0.6486)  loss_ce_1: 1.0868 (1.0529)  loss_bbox_1: 0.3327 (0.3521)  loss_giou_1: 0.6096 (0.6158)  loss_ce_enc: 1.0688 (1.0506)  loss_bbox_enc: 0.3180 (0.3439)  loss_giou_enc: 0.5908 (0.6195)  loss_ce_unscaled: 1.0925 (1.0584)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0666 (0.0679)  loss_giou_unscaled: 0.3047 (0.3039)  cardinality_error_unscaled: 1.3750 (1.3011)  loss_ce_0_unscaled: 1.0582 (1.0232)  loss_bbox_0_unscaled: 0.0754 (0.0754)  loss_giou_0_unscaled: 0.3209 (0.3243)  cardinality_error_0_unscaled: 1.3750 (1.3011)  loss_ce_1_unscaled: 1.0868 (1.0529)  loss_bbox_1_unscaled: 0.0665 (0.0704)  loss_giou_1_unscaled: 0.3048 (0.3079)  cardinality_error_1_unscaled: 1.3750 (1.3011)  loss_ce_enc_unscaled: 1.0688 (1.0506)  loss_bbox_enc_unscaled: 0.0636 (0.0688)  loss_giou_enc_unscaled: 0.2954 (0.3097)  cardinality_error_enc_unscaled: 1.3750 (1.3011)  time: 3.9247  data: 0.5114  max mem: 12088
+Epoch: [0]  [20/28]  eta: 0:00:27  lr: 0.000100  class_error: 0.00  loss: 7.9134 (7.8790)  loss_ce: 1.0500 (1.0275)  loss_bbox: 0.3186 (0.3269)  loss_giou: 0.5717 (0.5736)  loss_ce_0: 1.0582 (1.0405)  loss_bbox_0: 0.3477 (0.3598)  loss_giou_0: 0.5880 (0.6092)  loss_ce_1: 1.0448 (1.0387)  loss_bbox_1: 0.3264 (0.3321)  loss_giou_1: 0.5696 (0.5773)  loss_ce_enc: 1.1017 (1.0980)  loss_bbox_enc: 0.3020 (0.3202)  loss_giou_enc: 0.5396 (0.5754)  loss_ce_unscaled: 1.0500 (1.0275)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0637 (0.0654)  loss_giou_unscaled: 0.2859 (0.2868)  cardinality_error_unscaled: 1.3125 (1.3065)  loss_ce_0_unscaled: 1.0582 (1.0405)  loss_bbox_0_unscaled: 0.0695 (0.0720)  loss_giou_0_unscaled: 0.2940 (0.3046)  cardinality_error_0_unscaled: 1.3125 (1.3065)  loss_ce_1_unscaled: 1.0448 (1.0387)  loss_bbox_1_unscaled: 0.0653 (0.0664)  loss_giou_1_unscaled: 0.2848 (0.2887)  cardinality_error_1_unscaled: 1.3125 (1.3065)  loss_ce_enc_unscaled: 1.1017 (1.0980)  loss_bbox_enc_unscaled: 0.0604 (0.0640)  loss_giou_enc_unscaled: 0.2698 (0.2877)  cardinality_error_enc_unscaled: 1.3125 (1.3065)  time: 3.0646  data: 0.0735  max mem: 12088
+Epoch: [0]  [27/28]  eta: 0:00:03  lr: 0.000100  class_error: 0.00  loss: 7.4106 (7.5366)  loss_ce: 0.9452 (0.9512)  loss_bbox: 0.3079 (0.3118)  loss_giou: 0.5543 (0.5503)  loss_ce_0: 1.0327 (1.0057)  loss_bbox_0: 0.3124 (0.3351)  loss_giou_0: 0.5608 (0.5783)  loss_ce_1: 0.9842 (0.9747)  loss_bbox_1: 0.3056 (0.3158)  loss_giou_1: 0.5659 (0.5551)  loss_ce_enc: 1.1340 (1.1072)  loss_bbox_enc: 0.2782 (0.3019)  loss_giou_enc: 0.5351 (0.5494)  loss_ce_unscaled: 0.9452 (0.9512)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0616 (0.0624)  loss_giou_unscaled: 0.2772 (0.2752)  cardinality_error_unscaled: 1.2500 (1.3058)  loss_ce_0_unscaled: 1.0327 (1.0057)  loss_bbox_0_unscaled: 0.0625 (0.0670)  loss_giou_0_unscaled: 0.2804 (0.2892)  cardinality_error_0_unscaled: 1.2500 (1.3058)  loss_ce_1_unscaled: 0.9842 (0.9747)  loss_bbox_1_unscaled: 0.0611 (0.0632)  loss_giou_1_unscaled: 0.2829 (0.2776)  cardinality_error_1_unscaled: 1.2500 (1.3058)  loss_ce_enc_unscaled: 1.1340 (1.1072)  loss_bbox_enc_unscaled: 0.0556 (0.0604)  loss_giou_enc_unscaled: 0.2675 (0.2747)  cardinality_error_enc_unscaled: 1.2500 (1.3058)  time: 2.9561  data: 0.0824  max mem: 12088
+Epoch: [0] Total time: 0:01:32 (3.2918 s / it)
+UserWarning: No device id is provided via `init_process_group` or `barrier `. Using the current device set by the user. 
+Averaged stats: lr: 0.000100  class_error: 0.00  loss: 7.4106 (7.5366)  loss_ce: 0.9452 (0.9512)  loss_bbox: 0.3079 (0.3118)  loss_giou: 0.5543 (0.5503)  loss_ce_0: 1.0327 (1.0057)  loss_bbox_0: 0.3124 (0.3351)  loss_giou_0: 0.5608 (0.5783)  loss_ce_1: 0.9842 (0.9747)  loss_bbox_1: 0.3056 (0.3158)  loss_giou_1: 0.5659 (0.5551)  loss_ce_enc: 1.1340 (1.1072)  loss_bbox_enc: 0.2782 (0.3019)  loss_giou_enc: 0.5351 (0.5494)  loss_ce_unscaled: 0.9452 (0.9512)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0616 (0.0624)  loss_giou_unscaled: 0.2772 (0.2752)  cardinality_error_unscaled: 1.2500 (1.3058)  loss_ce_0_unscaled: 1.0327 (1.0057)  loss_bbox_0_unscaled: 0.0625 (0.0670)  loss_giou_0_unscaled: 0.2804 (0.2892)  cardinality_error_0_unscaled: 1.2500 (1.3058)  loss_ce_1_unscaled: 0.9842 (0.9747)  loss_bbox_1_unscaled: 0.0611 (0.0632)  loss_giou_1_unscaled: 0.2829 (0.2776)  cardinality_error_1_unscaled: 1.2500 (1.3058)  loss_ce_enc_unscaled: 1.1340 (1.1072)  loss_bbox_enc_unscaled: 0.0556 (0.0604)  loss_giou_enc_unscaled: 0.2675 (0.2747)  cardinality_error_enc_unscaled: 1.2500 (1.3058)
+Test:  [ 0/16]  eta: 0:00:41  class_error: 0.00  loss: 6.0726 (6.0726)  loss_ce: 0.6474 (0.6474)  loss_bbox: 0.2931 (0.2931)  loss_giou: 0.4481 (0.4481)  loss_ce_0: 0.7885 (0.7885)  loss_bbox_0: 0.2697 (0.2697)  loss_giou_0: 0.4244 (0.4244)  loss_ce_1: 0.7308 (0.7308)  loss_bbox_1: 0.2888 (0.2888)  loss_giou_1: 0.4500 (0.4500)  loss_ce_enc: 0.9540 (0.9540)  loss_bbox_enc: 0.3024 (0.3024)  loss_giou_enc: 0.4755 (0.4755)  loss_ce_unscaled: 0.6474 (0.6474)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0586 (0.0586)  loss_giou_unscaled: 0.2241 (0.2241)  cardinality_error_unscaled: 1.9375 (1.9375)  loss_ce_0_unscaled: 0.7885 (0.7885)  loss_bbox_0_unscaled: 0.0539 (0.0539)  loss_giou_0_unscaled: 0.2122 (0.2122)  cardinality_error_0_unscaled: 1.9375 (1.9375)  loss_ce_1_unscaled: 0.7308 (0.7308)  loss_bbox_1_unscaled: 0.0578 (0.0578)  loss_giou_1_unscaled: 0.2250 (0.2250)  cardinality_error_1_unscaled: 1.9375 (1.9375)  loss_ce_enc_unscaled: 0.9540 (0.9540)  loss_bbox_enc_unscaled: 0.0605 (0.0605)  loss_giou_enc_unscaled: 0.2377 (0.2377)  cardinality_error_enc_unscaled: 1.9375 (1.9375)  time: 2.5992  data: 2.1370  max mem: 12088
+Test:  [10/16]  eta: 0:00:02  class_error: 0.00  loss: 5.6746 (5.6667)  loss_ce: 0.6204 (0.6265)  loss_bbox: 0.1993 (0.2325)  loss_giou: 0.4097 (0.4325)  loss_ce_0: 0.8168 (0.8150)  loss_bbox_0: 0.2091 (0.2199)  loss_giou_0: 0.4244 (0.4228)  loss_ce_1: 0.6686 (0.6797)  loss_bbox_1: 0.1935 (0.2287)  loss_giou_1: 0.4421 (0.4295)  loss_ce_enc: 0.9316 (0.9268)  loss_bbox_enc: 0.1886 (0.2232)  loss_giou_enc: 0.4230 (0.4297)  loss_ce_unscaled: 0.6204 (0.6265)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0399 (0.0465)  loss_giou_unscaled: 0.2048 (0.2162)  cardinality_error_unscaled: 1.2500 (1.3523)  loss_ce_0_unscaled: 0.8168 (0.8150)  loss_bbox_0_unscaled: 0.0418 (0.0440)  loss_giou_0_unscaled: 0.2122 (0.2114)  cardinality_error_0_unscaled: 1.2500 (1.3523)  loss_ce_1_unscaled: 0.6686 (0.6797)  loss_bbox_1_unscaled: 0.0387 (0.0457)  loss_giou_1_unscaled: 0.2210 (0.2147)  cardinality_error_1_unscaled: 1.2500 (1.3523)  loss_ce_enc_unscaled: 0.9316 (0.9268)  loss_bbox_enc_unscaled: 0.0377 (0.0446)  loss_giou_enc_unscaled: 0.2115 (0.2149)  cardinality_error_enc_unscaled: 1.2500 (1.3523)  time: 0.4544  data: 0.2119  max mem: 12088
+Test:  [15/16]  eta: 0:00:00  class_error: 0.00  loss: 5.8294 (5.8773)  loss_ce: 0.6434 (0.6535)  loss_bbox: 0.2142 (0.2423)  loss_giou: 0.4196 (0.4581)  loss_ce_0: 0.8122 (0.8228)  loss_bbox_0: 0.2354 (0.2425)  loss_giou_0: 0.4472 (0.4586)  loss_ce_1: 0.6765 (0.6990)  loss_bbox_1: 0.2379 (0.2406)  loss_giou_1: 0.4469 (0.4547)  loss_ce_enc: 0.9205 (0.9230)  loss_bbox_enc: 0.1959 (0.2316)  loss_giou_enc: 0.4356 (0.4506)  loss_ce_unscaled: 0.6434 (0.6535)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0428 (0.0485)  loss_giou_unscaled: 0.2098 (0.2290)  cardinality_error_unscaled: 1.1875 (1.3086)  loss_ce_0_unscaled: 0.8122 (0.8228)  loss_bbox_0_unscaled: 0.0471 (0.0485)  loss_giou_0_unscaled: 0.2236 (0.2293)  cardinality_error_0_unscaled: 1.1875 (1.3086)  loss_ce_1_unscaled: 0.6765 (0.6990)  loss_bbox_1_unscaled: 0.0476 (0.0481)  loss_giou_1_unscaled: 0.2234 (0.2274)  cardinality_error_1_unscaled: 1.1875 (1.3086)  loss_ce_enc_unscaled: 0.9205 (0.9230)  loss_bbox_enc_unscaled: 0.0392 (0.0463)  loss_giou_enc_unscaled: 0.2178 (0.2253)  cardinality_error_enc_unscaled: 1.1875 (1.3086)  time: 0.4015  data: 0.1521  max mem: 12088
+Test: Total time: 0:00:06 (0.4058 s / it)
+Averaged stats: class_error: 0.00  loss: 5.8294 (5.8773)  loss_ce: 0.6434 (0.6535)  loss_bbox: 0.2142 (0.2423)  loss_giou: 0.4196 (0.4581)  loss_ce_0: 0.8122 (0.8228)  loss_bbox_0: 0.2354 (0.2425)  loss_giou_0: 0.4472 (0.4586)  loss_ce_1: 0.6765 (0.6990)  loss_bbox_1: 0.2379 (0.2406)  loss_giou_1: 0.4469 (0.4547)  loss_ce_enc: 0.9205 (0.9230)  loss_bbox_enc: 0.1959 (0.2316)  loss_giou_enc: 0.4356 (0.4506)  loss_ce_unscaled: 0.6434 (0.6535)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0428 (0.0485)  loss_giou_unscaled: 0.2098 (0.2290)  cardinality_error_unscaled: 1.1875 (1.3086)  loss_ce_0_unscaled: 0.8122 (0.8228)  loss_bbox_0_unscaled: 0.0471 (0.0485)  loss_giou_0_unscaled: 0.2236 (0.2293)  cardinality_error_0_unscaled: 1.1875 (1.3086)  loss_ce_1_unscaled: 0.6765 (0.6990)  loss_bbox_1_unscaled: 0.0476 (0.0481)  loss_giou_1_unscaled: 0.2234 (0.2274)  cardinality_error_1_unscaled: 1.1875 (1.3086)  loss_ce_enc_unscaled: 0.9205 (0.9230)  loss_bbox_enc_unscaled: 0.0392 (0.0463)  loss_giou_enc_unscaled: 0.2178 (0.2253)  cardinality_error_enc_unscaled: 1.1875 (1.3086)
+Accumulating evaluation results...
+DONE (t=0.09s).
+IoU metric: bbox
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.555
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.881
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.581
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = -1.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.559
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.499
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.625
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.688
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = -1.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.692
+Test:  [ 0/16]  eta: 0:00:24  class_error: 0.00  loss: 6.0323 (6.0323)  loss_ce: 0.6191 (0.6191)  loss_bbox: 0.2959 (0.2959)  loss_giou: 0.4504 (0.4504)  loss_ce_0: 0.7936 (0.7936)  loss_bbox_0: 0.2686 (0.2686)  loss_giou_0: 0.4253 (0.4253)  loss_ce_1: 0.7047 (0.7047)  loss_bbox_1: 0.2882 (0.2882)  loss_giou_1: 0.4463 (0.4463)  loss_ce_enc: 0.9637 (0.9637)  loss_bbox_enc: 0.3005 (0.3005)  loss_giou_enc: 0.4759 (0.4759)  loss_ce_unscaled: 0.6191 (0.6191)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0592 (0.0592)  loss_giou_unscaled: 0.2252 (0.2252)  cardinality_error_unscaled: 1.9375 (1.9375)  loss_ce_0_unscaled: 0.7936 (0.7936)  loss_bbox_0_unscaled: 0.0537 (0.0537)  loss_giou_0_unscaled: 0.2127 (0.2127)  cardinality_error_0_unscaled: 1.9375 (1.9375)  loss_ce_1_unscaled: 0.7047 (0.7047)  loss_bbox_1_unscaled: 0.0576 (0.0576)  loss_giou_1_unscaled: 0.2232 (0.2232)  cardinality_error_1_unscaled: 1.9375 (1.9375)  loss_ce_enc_unscaled: 0.9637 (0.9637)  loss_bbox_enc_unscaled: 0.0601 (0.0601)  loss_giou_enc_unscaled: 0.2380 (0.2380)  cardinality_error_enc_unscaled: 1.9375 (1.9375)  time: 1.5264  data: 0.9740  max mem: 12088
+Test:  [10/16]  eta: 0:00:02  class_error: 0.00  loss: 5.7058 (5.6556)  loss_ce: 0.6191 (0.6258)  loss_bbox: 0.2117 (0.2265)  loss_giou: 0.4154 (0.4284)  loss_ce_0: 0.8063 (0.8137)  loss_bbox_0: 0.2142 (0.2218)  loss_giou_0: 0.4253 (0.4229)  loss_ce_1: 0.6670 (0.6753)  loss_bbox_1: 0.1961 (0.2259)  loss_giou_1: 0.4230 (0.4275)  loss_ce_enc: 0.9415 (0.9354)  loss_bbox_enc: 0.1965 (0.2224)  loss_giou_enc: 0.4224 (0.4301)  loss_ce_unscaled: 0.6191 (0.6258)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0423 (0.0453)  loss_giou_unscaled: 0.2077 (0.2142)  cardinality_error_unscaled: 1.2500 (1.3523)  loss_ce_0_unscaled: 0.8063 (0.8137)  loss_bbox_0_unscaled: 0.0428 (0.0444)  loss_giou_0_unscaled: 0.2127 (0.2115)  cardinality_error_0_unscaled: 1.2500 (1.3523)  loss_ce_1_unscaled: 0.6670 (0.6753)  loss_bbox_1_unscaled: 0.0392 (0.0452)  loss_giou_1_unscaled: 0.2115 (0.2137)  cardinality_error_1_unscaled: 1.2500 (1.3523)  loss_ce_enc_unscaled: 0.9415 (0.9354)  loss_bbox_enc_unscaled: 0.0393 (0.0445)  loss_giou_enc_unscaled: 0.2112 (0.2151)  cardinality_error_enc_unscaled: 1.2500 (1.3523)  time: 0.4142  data: 0.1633  max mem: 13106
+Test:  [15/16]  eta: 0:00:00  class_error: 0.00  loss: 5.8102 (5.8883)  loss_ce: 0.6386 (0.6550)  loss_bbox: 0.2165 (0.2381)  loss_giou: 0.4212 (0.4571)  loss_ce_0: 0.8116 (0.8254)  loss_bbox_0: 0.2255 (0.2421)  loss_giou_0: 0.4443 (0.4583)  loss_ce_1: 0.6848 (0.6981)  loss_bbox_1: 0.2241 (0.2387)  loss_giou_1: 0.4230 (0.4563)  loss_ce_enc: 0.9272 (0.9308)  loss_bbox_enc: 0.2024 (0.2337)  loss_giou_enc: 0.4394 (0.4547)  loss_ce_unscaled: 0.6386 (0.6550)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0433 (0.0476)  loss_giou_unscaled: 0.2106 (0.2286)  cardinality_error_unscaled: 1.1875 (1.3086)  loss_ce_0_unscaled: 0.8116 (0.8254)  loss_bbox_0_unscaled: 0.0451 (0.0484)  loss_giou_0_unscaled: 0.2222 (0.2291)  cardinality_error_0_unscaled: 1.1875 (1.3086)  loss_ce_1_unscaled: 0.6848 (0.6981)  loss_bbox_1_unscaled: 0.0448 (0.0477)  loss_giou_1_unscaled: 0.2115 (0.2281)  cardinality_error_1_unscaled: 1.1875 (1.3086)  loss_ce_enc_unscaled: 0.9272 (0.9308)  loss_bbox_enc_unscaled: 0.0405 (0.0467)  loss_giou_enc_unscaled: 0.2197 (0.2274)  cardinality_error_enc_unscaled: 1.1875 (1.3086)  time: 0.3501  data: 0.1182  max mem: 13108
+Test: Total time: 0:00:05 (0.3551 s / it)
+Averaged stats: class_error: 0.00  loss: 5.8102 (5.8883)  loss_ce: 0.6386 (0.6550)  loss_bbox: 0.2165 (0.2381)  loss_giou: 0.4212 (0.4571)  loss_ce_0: 0.8116 (0.8254)  loss_bbox_0: 0.2255 (0.2421)  loss_giou_0: 0.4443 (0.4583)  loss_ce_1: 0.6848 (0.6981)  loss_bbox_1: 0.2241 (0.2387)  loss_giou_1: 0.4230 (0.4563)  loss_ce_enc: 0.9272 (0.9308)  loss_bbox_enc: 0.2024 (0.2337)  loss_giou_enc: 0.4394 (0.4547)  loss_ce_unscaled: 0.6386 (0.6550)  class_error_unscaled: 0.0000 (0.0000)  loss_bbox_unscaled: 0.0433 (0.0476)  loss_giou_unscaled: 0.2106 (0.2286)  cardinality_error_unscaled: 1.1875 (1.3086)  loss_ce_0_unscaled: 0.8116 (0.8254)  loss_bbox_0_unscaled: 0.0451 (0.0484)  loss_giou_0_unscaled: 0.2222 (0.2291)  cardinality_error_0_unscaled: 1.1875 (1.3086)  loss_ce_1_unscaled: 0.6848 (0.6981)  loss_bbox_1_unscaled: 0.0448 (0.0477)  loss_giou_1_unscaled: 0.2115 (0.2281)  cardinality_error_1_unscaled: 1.1875 (1.3086)  loss_ce_enc_unscaled: 0.9272 (0.9308)  loss_bbox_enc_unscaled: 0.0405 (0.0467)  loss_giou_enc_unscaled: 0.2197 (0.2274)  cardinality_error_enc_unscaled: 1.1875 (1.3086)
+Accumulating evaluation results...
+DONE (t=0.10s).
+IoU metric: bbox
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.558
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.880
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.595
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = -1.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.561
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.505
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.626
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.691
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = -1.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.695
+Grad accum steps:  4
+Total batch size:  64
+LENGTH OF DATA LOADER: 28
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/home/20244820/ondemand/Research_in_Action/running_training_scripts/train_rfdetr_base_model.py", line 68, in <module>
+[rank0]:     main()
+[rank0]:   File "/home/20244820/ondemand/Research_in_Action/running_training_scripts/train_rfdetr_base_model.py", line 47, in main
+[rank0]:     model.train(
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/detr.py", line 83, in train
+[rank0]:     self.train_from_config(config, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/detr.py", line 191, in train_from_config
+[rank0]:     self.model.train(
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/main.py", line 341, in train
+[rank0]:     train_stats = train_one_epoch(
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/engine.py", line 129, in train_one_epoch
+[rank0]:     outputs = model(new_samples, new_targets)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1751, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1762, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/parallel/distributed.py", line 1637, in forward
+[rank0]:     else self._run_ddp_forward(*inputs, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/parallel/distributed.py", line 1464, in _run_ddp_forward
+[rank0]:     return self.module(*inputs, **kwargs)  # type: ignore[index]
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1751, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1762, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/models/lwdetr.py", line 148, in forward
+[rank0]:     features, poss = self.backbone(samples)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1751, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1762, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/models/backbone/__init__.py", line 27, in forward
+[rank0]:     x = self[0](tensor_list)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1751, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1762, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/models/backbone/backbone.py", line 124, in forward
+[rank0]:     feats = self.encoder(tensor_list.tensors)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1751, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1762, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/models/backbone/dinov2.py", line 188, in forward
+[rank0]:     x = self.encoder(x)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1751, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1762, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/models/backbone/dinov2_with_windowed_attn.py", line 1075, in forward
+[rank0]:     outputs = self.encoder(
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1751, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1762, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/models/backbone/dinov2_with_windowed_attn.py", line 691, in forward
+[rank0]:     layer_outputs = layer_module(hidden_states, layer_head_mask, output_attentions, run_full_attention)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1751, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1762, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/models/backbone/dinov2_with_windowed_attn.py", line 633, in forward
+[rank0]:     attention_output = self.layer_scale1(attention_output)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1751, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1762, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/models/backbone/dinov2_with_windowed_attn.py", line 501, in forward
+[rank0]:     return hidden_state * self.lambda1
+[rank0]: RuntimeError: Inference tensors cannot be saved for backward. To work around you can make a clone to get a normal tensor and use it in autograd.
+[rank0]:[W126 16:18:13.405476074 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+
+
+==============
+JOB STATISTICS
+==============
+
+JobID             State     AveRSS     MaxRSS 
+------------ ---------- ---------- ---------- 
+4711567          FAILED                       
+4711567.bat+     FAILED   7178848K   7178848K 
+4711567.ext+  COMPLETED        52K        52K 
+
+Job ID: 4711567
+Cluster: umbrella
+User/Group: 20244820/umbrella
+State: FAILED (exit code 1)
+Nodes: 1
+Cores per node: 8
+CPU Utilized: 00:04:50
+CPU Efficiency: 25.00% of 00:19:20 core-walltime
+Job Wall-clock time: 00:02:25
+Memory Utilized: 6.85 GB
+Memory Efficiency: 42.79% of 16.00 GB
+
+If "OOM Killed" appears in the job output, or if any job step state
+is "OUT_OF_MEMORY", you may have requested too little memory. Please
+see https://supercomputing.tue.nl/documentation/kb/slurm/6/ for more
+information.

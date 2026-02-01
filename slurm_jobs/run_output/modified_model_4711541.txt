@@ -1,0 +1,54 @@
+Mon Jan 26 15:56:47 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.65.06              Driver Version: 580.65.06      CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA L4                      Off |   00000000:41:00.0 Off |                    0 |
+| N/A   50C    P0             21W /   72W |       0MiB /  23034MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+0
+rfdetr loaded from: /vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/__init__.py
+Traceback (most recent call last):
+  File "/home/20244820/ondemand/Research_in_Action/running_training_scripts/train_rfdetr_base_model.py", line 12, in <module>
+    from rfdetr import RFDETSmall
+ImportError: cannot import name 'RFDETSmall' from 'rfdetr' (/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/__init__.py)
+
+
+==============
+JOB STATISTICS
+==============
+
+JobID             State     AveRSS     MaxRSS 
+------------ ---------- ---------- ---------- 
+4711541          FAILED                       
+4711541.bat+     FAILED    340376K    340376K 
+4711541.ext+  COMPLETED        12K        12K 
+
+Job ID: 4711541
+Cluster: umbrella
+User/Group: 20244820/umbrella
+State: FAILED (exit code 1)
+Nodes: 1
+Cores per node: 8
+CPU Utilized: 00:00:09
+CPU Efficiency: 2.68% of 00:05:36 core-walltime
+Job Wall-clock time: 00:00:42
+Memory Utilized: 332.40 MB
+Memory Efficiency: 2.03% of 16.00 GB
+
+If "OOM Killed" appears in the job output, or if any job step state
+is "OUT_OF_MEMORY", you may have requested too little memory. Please
+see https://supercomputing.tue.nl/documentation/kb/slurm/6/ for more
+information.

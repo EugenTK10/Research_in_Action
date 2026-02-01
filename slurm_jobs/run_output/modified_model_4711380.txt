@@ -1,0 +1,59 @@
+rfdetr loaded from: /vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/__init__.py
+/home/20244820/datasets
+Using a different number of positional encodings than DINOv2, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+Using patch size 16 instead of 14, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+Loading pretrain weights
+TensorBoard logging initialized. To monitor logs, use 'tensorboard --logdir output/rfdetr_train_2' and open http://localhost:6006/ in browser.
+| distributed init (rank 0): env://
+Traceback (most recent call last):
+  File "/home/20244820/ondemand/Research_in_Action/running_training_scripts/test_deterministic.py", line 67, in <module>
+    main()
+  File "/home/20244820/ondemand/Research_in_Action/running_training_scripts/test_deterministic.py", line 47, in main
+    model.train(
+  File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/detr.py", line 83, in train
+    self.train_from_config(config, **kwargs)
+  File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/detr.py", line 191, in train_from_config
+    self.model.train(
+  File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/main.py", line 169, in train
+    utils.init_distributed_mode(args)
+  File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/util/misc.py", line 448, in init_distributed_mode
+    torch.distributed.init_process_group(backend=args.dist_backend, init_method=args.dist_url,
+  File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/distributed/c10d_logger.py", line 81, in wrapper
+    return func(*args, **kwargs)
+  File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/distributed/c10d_logger.py", line 95, in wrapper
+    func_return = func(*args, **kwargs)
+  File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/distributed/distributed_c10d.py", line 1710, in init_process_group
+    store, rank, world_size = next(rendezvous_iterator)
+  File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/distributed/rendezvous.py", line 278, in _env_rendezvous_handler
+    store = _create_c10d_store(
+  File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/torch/distributed/rendezvous.py", line 198, in _create_c10d_store
+    return TCPStore(
+torch.distributed.DistNetworkError: The server socket has failed to listen on any local network address. port: 29500, useIpv6: false, code: -98, name: EADDRINUSE, message: address already in use
+
+
+==============
+JOB STATISTICS
+==============
+
+JobID             State     AveRSS     MaxRSS 
+------------ ---------- ---------- ---------- 
+4711380          FAILED                       
+4711380.bat+     FAILED    711956K    711956K 
+4711380.ext+  COMPLETED         8K         8K 
+
+Job ID: 4711380
+Cluster: umbrella
+User/Group: 20244820/umbrella
+State: FAILED (exit code 1)
+Nodes: 1
+Cores per node: 4
+CPU Utilized: 00:00:09
+CPU Efficiency: 7.03% of 00:02:08 core-walltime
+Job Wall-clock time: 00:00:32
+Memory Utilized: 695.27 MB
+Memory Efficiency: 8.49% of 8.00 GB
+
+If "OOM Killed" appears in the job output, or if any job step state
+is "OUT_OF_MEMORY", you may have requested too little memory. Please
+see https://supercomputing.tue.nl/documentation/kb/slurm/6/ for more
+information.

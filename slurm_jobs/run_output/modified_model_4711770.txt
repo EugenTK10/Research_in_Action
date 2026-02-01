@@ -1,0 +1,31 @@
+slurmstepd-tue-gpua001: error: execve(): python3: No such file or directory
+srun: error: tue-gpua001: task 0: Exited with exit code 2
+
+
+==============
+JOB STATISTICS
+==============
+
+JobID             State     AveRSS     MaxRSS 
+------------ ---------- ---------- ---------- 
+4711770          FAILED                       
+4711770.bat+     FAILED          0          0 
+4711770.ext+  COMPLETED          0          0 
+4711770.0        FAILED         4K         4K 
+
+Job ID: 4711770
+Cluster: umbrella
+User/Group: 20244820/umbrella
+State: FAILED (exit code 2)
+Nodes: 1
+Cores per node: 8
+CPU Utilized: 00:00:01
+CPU Efficiency: 1.79% of 00:00:56 core-walltime
+Job Wall-clock time: 00:00:07
+Memory Utilized: 4.00 KB
+Memory Efficiency: 0.00% of 16.00 GB
+
+If "OOM Killed" appears in the job output, or if any job step state
+is "OUT_OF_MEMORY", you may have requested too little memory. Please
+see https://supercomputing.tue.nl/documentation/kb/slurm/6/ for more
+information.

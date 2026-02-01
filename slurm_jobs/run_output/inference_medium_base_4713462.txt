@@ -1,0 +1,107 @@
+Tue Jan 27 15:35:58 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.82.07              Driver Version: 580.82.07      CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A30                     Off |   00000000:81:00.0 Off |                   On |
+| N/A   32C    P0             30W /  165W |     145MiB /  24576MiB |     N/A      Default |
+|                                         |                        |              Enabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| MIG devices:                                                                            |
++------------------+----------------------------------+-----------+-----------------------+
+| GPU  GI  CI  MIG |              Shared Memory-Usage |        Vol|        Shared         |
+|      ID  ID  Dev |                Shared BAR1-Usage | SM     Unc| CE ENC  DEC  OFA  JPG |
+|                  |                                  |        ECC|                       |
+|==================+==================================+===========+=======================|
+|  0    4   0   0  |              36MiB /  5952MiB    | 14      0 |  1   0    1    0    0 |
+|                  |               0MiB /  1998MiB    |           |                       |
++------------------+----------------------------------+-----------+-----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+0
+rfdetr loaded from: /vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/__init__.py
+Using a different number of positional encodings than DINOv2, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+Using patch size 16 instead of 14, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+Loading pretrain weights
+TensorBoard logging initialized. To monitor logs, use 'tensorboard --logdir output/rfdetr_eval_base' and open http://localhost:6006/ in browser.
+| distributed init (rank 0): env://
+UserWarning: No device id is provided via `init_process_group` or `barrier `. Using the current device set by the user. 
+[rank0]:[W127 15:36:23.706503105 ProcessGroupNCCL.cpp:4718] [PG ID 0 PG GUID 0 Rank 0]  using GPU 0 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+git:
+  sha: e7c3474623ddc4cb55562bd00942ab34b153fd84, status: has uncommited changes, branch: cleaned_branch
+
+Namespace(num_classes=1, grad_accum_steps=4, amp=False, lr=0.0001, lr_encoder=0.00015, batch_size=5, weight_decay=0.0001, epochs=0, lr_drop=100, clip_max_norm=0.1, lr_vit_layer_decay=0.8, lr_component_decay=0.7, do_benchmark=False, dropout=0, drop_path=0.0, drop_mode='standard', drop_schedule='constant', cutoff_epoch=0, pretrained_encoder=None, pretrain_weights='rf-detr-medium.pth', pretrain_exclude_keys=None, pretrain_keys_modify_to_load=None, pretrained_distiller=None, encoder='dinov2_windowed_small', vit_encoder_num_layers=12, window_block_indexes=None, position_embedding='sine', out_feature_indexes=[3, 6, 9, 12], freeze_encoder=False, layer_norm=True, rms_norm=False, backbone_lora=False, force_no_pretrain=False, dec_layers=4, dim_feedforward=2048, hidden_dim=256, sa_nheads=8, ca_nheads=16, num_queries=300, group_detr=13, two_stage=True, projector_scale=['P4'], lite_refpoint_refine=True, num_select=300, dec_n_points=2, decoder_norm='LN', bbox_reparam=True, freeze_batch_norm=False, set_cost_class=2, set_cost_bbox=5, set_cost_giou=2, cls_loss_coef=1.0, bbox_loss_coef=5, giou_loss_coef=2, focal_alpha=0.25, aux_loss=True, sum_group_losses=False, use_varifocal_loss=False, use_position_supervised_loss=False, ia_bce_loss=True, dataset_file='roboflow', coco_path=None, dataset_dir='/home/20244820/datasets', square_resize_div_64=True, output_dir='output/rfdetr_eval_base', dont_save_weights=False, checkpoint_interval=10, seed=42, resume='', start_epoch=0, eval=False, use_ema=True, ema_decay=0.993, ema_tau=100, num_workers=8, device='cuda', world_size=1, dist_url='env://', sync_bn=True, fp16_eval=False, encoder_only=False, backbone_only=False, resolution=640, use_cls_token=False, multi_scale=True, expanded_scales=True, do_random_resize_via_padding=False, warmup_epochs=0.0, lr_scheduler='step', lr_min_factor=0.0, early_stopping=False, early_stopping_patience=10, early_stopping_min_delta=0.001, early_stopping_use_ema=False, gradient_checkpointing=False, patch_size=16, num_windows=2, positional_encoding_size=36, mask_downsample_ratio=4, tensorboard=True, wandb=False, project=None, run=None, class_names=['broccoli'], run_test=True, segmentation_head=False, rank=0, gpu=0, distributed=True, dist_backend='nccl')
+number of params: 33363638
+[800]
+loading annotations into memory...
+Done (t=0.03s)
+creating index...
+index created!
+[800]
+loading annotations into memory...
+Done (t=0.01s)
+creating index...
+index created!
+[800]
+loading annotations into memory...
+Done (t=0.01s)
+creating index...
+index created!
+Get benchmark
+Start training
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/home/20244820/ondemand/Research_in_Action/running_training_scripts/local_inference_test.py", line 60, in <module>
+[rank0]:     main()
+[rank0]:   File "/home/20244820/ondemand/Research_in_Action/running_training_scripts/local_inference_test.py", line 41, in main
+[rank0]:     model.train(
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/detr.py", line 83, in train
+[rank0]:     self.train_from_config(config, **kwargs)
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/detr.py", line 191, in train_from_config
+[rank0]:     self.model.train(
+[rank0]:   File "/vast.mnt/home/20244820/ondemand/Research_in_Action/venv_rf_detr/lib/python3.10/site-packages/rfdetr/main.py", line 475, in train
+[rank0]:     shutil.copy2(output_dir / 'checkpoint_best_regular.pth', output_dir / 'checkpoint_best_total.pth')
+[rank0]:   File "/sw/rl8/zen/app/Python/3.10.4-GCCcore-11.3.0/lib/python3.10/shutil.py", line 434, in copy2
+[rank0]:     copyfile(src, dst, follow_symlinks=follow_symlinks)
+[rank0]:   File "/sw/rl8/zen/app/Python/3.10.4-GCCcore-11.3.0/lib/python3.10/shutil.py", line 254, in copyfile
+[rank0]:     with open(src, 'rb') as fsrc:
+[rank0]: FileNotFoundError: [Errno 2] No such file or directory: 'output/rfdetr_eval_base/checkpoint_best_regular.pth'
+[rank0]:[W127 15:36:24.622068641 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+
+
+==============
+JOB STATISTICS
+==============
+
+JobID             State     AveRSS     MaxRSS 
+------------ ---------- ---------- ---------- 
+4713462          FAILED                       
+4713462.bat+     FAILED    518496K    518496K 
+4713462.ext+  COMPLETED          0          0 
+
+Job ID: 4713462
+Cluster: umbrella
+User/Group: 20244820/umbrella
+State: FAILED (exit code 1)
+Nodes: 1
+Cores per node: 8
+CPU Utilized: 00:00:12
+CPU Efficiency: 4.41% of 00:04:32 core-walltime
+Job Wall-clock time: 00:00:34
+Memory Utilized: 506.34 MB
+Memory Efficiency: 3.09% of 16.00 GB
+
+If "OOM Killed" appears in the job output, or if any job step state
+is "OUT_OF_MEMORY", you may have requested too little memory. Please
+see https://supercomputing.tue.nl/documentation/kb/slurm/6/ for more
+information.
