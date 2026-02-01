@@ -13,7 +13,7 @@ module load CUDA/11.8.0
 
 # Create + activate venv
 python -m venv venv_rf_detr_1
-source venv_rf_detr_1/bin/activate
+source venv_rf_detr/bin/activate
 
 # Make absolutely sure we're using the venv python/pip
 python -V

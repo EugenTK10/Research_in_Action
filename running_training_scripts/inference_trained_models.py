@@ -6,12 +6,15 @@ import supervision as sv
 from rfdetr import RFDETRMedium
 from rfdetr.util.coco_classes import COCO_CLASSES
 
-# ---- EDIT THESE ----
 WEIGHTS_PATH = Path("../slurm_jobs/output/rf_detr_medium_modified/checkpoint_best_total.pth")
-INPUT_DIR = Path("input_images_inference_test")                    # contains im1.png, im2.png, ...
-OUTPUT_DIR = Path("output_images_inference_test")                   # will be created if missing
+INPUT_DIR = Path("input_images_inference_test")
+OUTPUT_DIR = Path("output_images_inference_test")
 THRESHOLD = 0.5
-# --------------------
+
+"""
+This script performs inference on images using a trained RF-DETR model. It loads images from the specified input directory,
+applies the model to detect objects, annotates the images with bounding boxes and labels, and saves the annotated images to the output directory.
+"""
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
